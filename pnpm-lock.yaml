@@ -261,8 +261,8 @@ importers:
         specifier: 16.4.6
         version: 16.4.6(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       outtrue:
-        specifier: 0.2.2
-        version: 0.2.2(oxlint@1.94.0)
+        specifier: 0.3.0
+        version: 0.3.0(oxlint@1.94.0)
       oxlint:
         specifier: 1.94.0
         version: 1.94.0
@@ -2513,12 +2513,12 @@ packages:
   orderedmap@2.1.1:
     resolution: {integrity: sha512-TvAWxi0nDe1j/rtMcWcIj94+Ffe6n7zhow33h40SKxmsmozs6dz/e+EajymfoFcHd7sxNn8yHM8839uixMOV6g==}
 
-  outtrue@0.2.2:
-    resolution: {integrity: sha512-xHY0hx4CMkiPptGDhNPbWwp7aRP0VGzfYk6jp0+LS4z9THxsIbXQm6ZbPS74eup/DKe7eP11t9fhQ8g1aRJ9fw==}
-    engines: {node: '>=22.18.0'}
+  outtrue@0.3.0:
+    resolution: {integrity: sha512-tXIUQVr9OKqP1OmaxCXV4GONTUUC9qchzscByVpQoAP+iAVDBAxdNGIusAu6CxsuP+TiOTsfEwizIyonExhv4Q==}
+    engines: {node: ^20.19.0 || >=22.12.0}
     hasBin: true
     peerDependencies:
-      oxlint: '>=1.92.0'
+      oxlint: '>=1.92.0 <2'
 
   oxlint@1.94.0:
     resolution: {integrity: sha512-Fnt+3wSKRhtLmvgRfxgRX0excSPCoyiXRol4eWKZLtXxWMQtwQ3KjKQUYXOw5loyinfnZfGzh4RCYf7opfL0vw==}
@@ -5168,7 +5168,7 @@ snapshots:
 
   orderedmap@2.1.1: {}
 
-  outtrue@0.2.2(oxlint@1.94.0):
+  outtrue@0.3.0(oxlint@1.94.0):
     dependencies:
       oxlint: 1.94.0
 
