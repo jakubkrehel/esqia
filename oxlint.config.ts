@@ -27,7 +27,7 @@ const restrictedImports = {
   ],
 };
 
-const webAlias = { "@/": "apps/web/src/" };
+const webAlias = { "@/": "src/" };
 
 export default defineConfig({
   extends: [core, react, vitest],
@@ -35,7 +35,7 @@ export default defineConfig({
   ignorePatterns: [...(core.ignorePatterns ?? [])],
   overrides: [
     {
-      files: ["src/**", "tests/**"],
+      files: ["src/**", "tests/**", "*.ts", "*.mts", "*.js", "*.mjs"],
       rules: {
         "design-system/classname-passthrough": "off",
         "design-system/closed-variants": "off",
@@ -94,7 +94,7 @@ export default defineConfig({
     },
   ],
 
-  settings: { "design-system": { primitives: "apps/web/src/components/ui" } },
+  settings: { "design-system": { primitives: "src/components/ui" } },
 
   rules: {
     "design-system/classname-passthrough": "error",
@@ -103,11 +103,11 @@ export default defineConfig({
     "design-system/icon-button-label": "error",
     "design-system/index-in-sync": [
       "error",
-      { index: "apps/web/src/components/ui/INDEX.md" },
+      { index: "src/components/ui/INDEX.md" },
     ],
     "design-system/known-tokens": [
       "error",
-      { theme: ["apps/web/src/styles/globals.css"] },
+      { theme: ["src/styles/globals.css"] },
     ],
     "design-system/layout-only-classname": [
       "error",
@@ -126,7 +126,7 @@ export default defineConfig({
     "design-system/no-boolean-variants": "error",
     "design-system/no-cross-surface-imports": [
       "error",
-      { alias: webAlias, surfaces: ["apps/web/src/components"] },
+      { alias: webAlias, surfaces: ["src/components"] },
     ],
     "design-system/no-deprecated": "error",
     "design-system/no-duplicate-primitives": "error",
@@ -141,7 +141,7 @@ export default defineConfig({
       "error",
       {
         alias: webAlias,
-        layers: ["apps/web/src/components", "apps/web/src/app"],
+        layers: ["src/components", "src/app"],
       },
     ],
     "design-system/prefer-shorthand": "error",
