@@ -39,13 +39,13 @@ const CELLS = Array.from({ length: COLUMNS * ROWS }, (_, index) => {
 
 const CARET = CELLS.filter((cell) => cell.caret);
 
-export function Pixels() {
+export default function Pixels() {
   return (
     <Frame nested>
       <svg className="size-full" viewBox="0 0 584 292">
         {CELLS.map((cell) => (
           <rect
-            className={cell.mark ? "fill-gray-1200" : "fill-gray-200/30"}
+            className={cell.mark ? "fill-ink-primary" : "fill-line-faint/30"}
             height={SQUARE}
             key={cell.key}
             width={SQUARE}
@@ -55,7 +55,7 @@ export function Pixels() {
         ))}
         {CARET.map((cell) => (
           <rect
-            className="graphic-caret fill-gray-1200"
+            className="graphic-caret fill-ink-primary"
             height={SQUARE}
             key={cell.key}
             width={SQUARE}

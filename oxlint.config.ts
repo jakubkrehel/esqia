@@ -27,6 +27,8 @@ const restrictedImports = {
   ],
 };
 
+const webAlias = { "@/": "apps/web/src/" };
+
 export default defineConfig({
   extends: [core, react, vitest],
   jsPlugins: [{ name: "design-system", specifier: "outtrue" }],
@@ -35,14 +37,30 @@ export default defineConfig({
     {
       files: ["src/**", "tests/**"],
       rules: {
+        "design-system/classname-passthrough": "off",
+        "design-system/closed-variants": "off",
+        "design-system/complete-composition": "off",
+        "design-system/icon-button-label": "off",
+        "design-system/index-in-sync": "off",
         "design-system/known-tokens": "off",
         "design-system/layout-only-classname": "off",
+        "design-system/no-boolean-variants": "off",
+        "design-system/no-cross-surface-imports": "off",
+        "design-system/no-deprecated": "off",
+        "design-system/no-duplicate-primitives": "off",
         "design-system/no-important": "off",
         "design-system/no-inline-style": "off",
         "design-system/no-raw-values": "off",
         "design-system/no-reach-in-selectors": "off",
+        "design-system/no-rebuilt-primitives": "off",
+        "design-system/no-template-classname": "off",
+        "design-system/no-theme-overrides": "off",
         "design-system/one-way-imports": "off",
         "design-system/prefer-shorthand": "off",
+        "design-system/primitive-naming": "off",
+        "design-system/semantic-tokens-only": "off",
+        "design-system/single-export-default": "off",
+        "design-system/wrapped-libraries": "off",
       },
     },
     {
@@ -76,7 +94,17 @@ export default defineConfig({
     },
   ],
 
+  settings: { "design-system": { primitives: "apps/web/src/components/ui" } },
+
   rules: {
+    "design-system/classname-passthrough": "error",
+    "design-system/closed-variants": "error",
+    "design-system/complete-composition": ["error", { alias: webAlias }],
+    "design-system/icon-button-label": "error",
+    "design-system/index-in-sync": [
+      "error",
+      { index: "apps/web/src/components/ui/INDEX.md" },
+    ],
     "design-system/known-tokens": [
       "error",
       { theme: ["apps/web/src/styles/globals.css"] },
@@ -84,6 +112,7 @@ export default defineConfig({
     "design-system/layout-only-classname": [
       "error",
       {
+        alias: webAlias,
         allow: [
           "^(?:inline-)?flex$",
           "^flex-(?:row|col)",
@@ -92,24 +121,34 @@ export default defineConfig({
           "^justify-",
           "^-?translate-",
         ],
-        primitives: ["@/components/copy-button", "@/components/kbd"],
       },
     ],
+    "design-system/no-boolean-variants": "error",
+    "design-system/no-cross-surface-imports": [
+      "error",
+      { alias: webAlias, surfaces: ["apps/web/src/components"] },
+    ],
+    "design-system/no-deprecated": "error",
+    "design-system/no-duplicate-primitives": "error",
     "design-system/no-important": "error",
     "design-system/no-inline-style": "error",
     "design-system/no-raw-values": "error",
-    "design-system/no-reach-in-selectors": [
-      "error",
-      { primitives: ["@/components/copy-button", "@/components/kbd"] },
-    ],
+    "design-system/no-reach-in-selectors": ["error", { alias: webAlias }],
+    "design-system/no-rebuilt-primitives": "error",
+    "design-system/no-template-classname": "error",
+    "design-system/no-theme-overrides": "error",
     "design-system/one-way-imports": [
       "error",
       {
-        alias: { "@/": "apps/web/src/" },
+        alias: webAlias,
         layers: ["apps/web/src/components", "apps/web/src/app"],
       },
     ],
     "design-system/prefer-shorthand": "error",
+    "design-system/primitive-naming": "error",
+    "design-system/semantic-tokens-only": "error",
+    "design-system/single-export-default": "error",
+    "design-system/wrapped-libraries": "error",
     complexity: ["error", { max: 20, variant: "modified" }],
     eqeqeq: ["error", "always", { null: "ignore" }],
 

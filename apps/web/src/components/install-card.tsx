@@ -5,7 +5,7 @@ import { IconGithub } from "central-icons/IconGithub";
 import { IconNpm } from "central-icons/IconNpm";
 import { IconOpenaiCodex } from "central-icons/IconOpenaiCodex";
 import { Fragment, useState } from "react";
-import { CopyButton } from "@/components/copy-button";
+import CopyButton from "@/components/ui/copy-button";
 import { cn } from "@/lib/utils";
 
 const COMMANDS = {
@@ -66,14 +66,14 @@ function ManagerSwitch({
     >
       <span
         aria-hidden="true"
-        className="absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/4)] rounded-lg bg-gray-200 shadow-custom transition-transform duration-300 ease-standard"
+        className="absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/4)] rounded-lg bg-subtle shadow-custom transition-transform duration-300 ease-standard"
         style={{ translate: `${MANAGERS.indexOf(value) * 100}% 0` }}
       />
       {MANAGERS.map((manager) => (
         <label
           className={cn(
-            "interactive relative flex cursor-pointer items-center justify-center rounded-lg font-medium text-sm has-focus-visible:outline-2 has-focus-visible:outline-gray-1100 hover-hover:hover:text-gray-1200",
-            manager === value ? "text-gray-1200" : "text-gray-1100"
+            "interactive relative flex cursor-pointer items-center justify-center rounded-lg font-medium text-sm has-focus-visible:outline-2 has-focus-visible:outline-ink-secondary hover-hover:hover:text-ink-primary",
+            manager === value ? "text-ink-primary" : "text-ink-secondary"
           )}
           key={manager}
         >
@@ -92,7 +92,7 @@ function ManagerSwitch({
   );
 }
 
-export function InstallCard() {
+export default function InstallCard() {
   const [manager, setManager] = useState<Manager>("npm");
   const command = COMMANDS[manager];
   const [program, ...args] = command.split(" ");
@@ -104,13 +104,13 @@ export function InstallCard() {
         <div className="flex gap-1 sm:flex-1">
           {LINKS.map(({ href, Icon, label }) => (
             <a
-              className="interactive flex h-11 flex-1 select-none items-center justify-center gap-1.5 rounded-xl bg-preview-bg px-5 font-medium text-gray-1200 shadow-custom hover-hover:hover:bg-gray-200"
+              className="interactive flex h-11 flex-1 select-none items-center justify-center gap-1.5 rounded-xl bg-preview-bg px-5 font-medium text-ink-primary shadow-custom hover-hover:hover:bg-subtle"
               href={href}
               key={label}
               rel="noopener"
               target="_blank"
             >
-              <Icon className="size-5 text-gray-1100" />
+              <Icon className="size-5 text-ink-secondary" />
               {label}
             </a>
           ))}
@@ -124,29 +124,29 @@ export function InstallCard() {
         <CopyButton label="Copy command" size="md" text={command} />
       </div>
       <div className="flex h-11 items-center gap-2 overflow-hidden rounded-xl bg-preview-bg pr-1 pl-4 shadow-custom">
-        <span className="flex-1 truncate font-mono text-gray-1100 text-sm">
+        <span className="flex-1 truncate font-mono text-ink-secondary text-sm">
           <span className="sm:hidden">
-            Or install with an
+            or install with an
             {AGENTS.map(({ Icon, name }) => (
               <Icon
-                className="mb-0.5 ml-1.5 inline-block size-4 text-gray-1200"
+                className="mb-0.5 ml-1.5 inline-block size-4 text-ink-primary"
                 key={name}
               />
             ))}{" "}
             agent.
           </span>
           <span className="max-sm:hidden">
-            Or install with{" "}
+            or install with{" "}
             {AGENTS.map(({ Icon, name }, index) => (
               <Fragment key={name}>
                 {index > 0 && ", "}
-                <span className="whitespace-nowrap font-medium text-gray-1200">
+                <span className="whitespace-nowrap font-medium text-ink-primary">
                   <Icon className="mr-1 mb-0.5 inline-block size-4" />
                   {name}
                 </span>
               </Fragment>
             ))}{" "}
-            or other agents.
+            and other agents.
           </span>
         </span>
         <CopyButton label="Copy prompt" size="md" text={PROMPT} />

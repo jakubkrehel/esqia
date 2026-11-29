@@ -10,7 +10,7 @@ const sizes = {
   sm: { button: "size-7 rounded-md", icon: "size-4" },
 };
 
-export function CopyButton({
+export default function CopyButton({
   className,
   duration = 1000,
   label,

@@ -16,7 +16,7 @@ const ICONS = {
   text: IconFontStyle,
 };
 
-export function Point({ icon }: { icon: keyof typeof ICONS }) {
+export default function Point({ icon }: { icon: keyof typeof ICONS }) {
   const Icon = ICONS[icon];
   return (
     <span
@@ -24,8 +24,8 @@ export function Point({ icon }: { icon: keyof typeof ICONS }) {
       data-point=""
     >
       <span className="flex size-7 items-center justify-center rounded-lg bg-preview-bg shadow-custom">
-        <span className="flex size-5.5 items-center justify-center rounded-5 bg-gray-200 shadow-custom">
-          <Icon className="size-3.5 text-gray-1100" />
+        <span className="flex size-5.5 items-center justify-center rounded-5 bg-subtle shadow-custom">
+          <Icon className="size-3.5 text-ink-secondary" />
         </span>
       </span>
     </span>

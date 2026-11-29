@@ -1,4 +1,4 @@
-import { Keys } from "@/components/keys";
+import Keys from "@/components/keys";
 
 const SHORTCUTS = [
   {
@@ -31,17 +31,17 @@ const SHORTCUTS = [
   },
 ];
 
-export function Shortcuts() {
+export default function Shortcuts() {
   return (
     <>
-      <h2 className="mt-16 mb-4 font-demibold font-text text-gray-1200 text-xl sm:mt-24">
+      <h2 className="mt-16 mb-4 font-demibold font-text text-ink-primary text-xl sm:mt-24">
         Keyboard Shortcuts
       </h2>
       <dl className="flex flex-col gap-4 font-text text-body text-text-paragraph">
         {SHORTCUTS.map(({ keys, label }) => (
           <div className="flex items-center gap-3" key={label}>
             <dt className="text-pretty">{label}</dt>
-            <span aria-hidden="true" className="h-px flex-1 bg-gray-400" />
+            <span aria-hidden="true" className="h-px flex-1 bg-emphasis" />
             <dd className="flex flex-none items-center gap-1">
               <Keys keys={keys} />
             </dd>

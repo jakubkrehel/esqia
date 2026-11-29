@@ -2,7 +2,7 @@ import { InterfereProvider } from "@interfere/next/provider";
 import { Analytics } from "@vercel/analytics/next";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { MotionProvider } from "@/components/motion-provider";
+import MotionProvider from "@/components/motion-provider";
 import { inter, libreBaskerville, paperMono } from "./fonts";
 import "@/styles/globals.css";
 import { cn } from "@/lib/utils";
@@ -71,7 +71,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         className={cn(
           libreBaskerville.variable,
           paperMono.variable,
-          "bg-gray-background font-sans text-base text-gray-1200 antialiased"
+          "bg-gray-background font-sans text-base text-ink-primary antialiased"
         )}
       >
         <InterfereProvider>

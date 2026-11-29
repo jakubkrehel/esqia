@@ -33,6 +33,18 @@
   font-family: var(--font-text-sans);
 }
 
+@utility mask-fade-x {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    rgb(0 0 0 / 0.2) 25%,
+    black 45%,
+    black 55%,
+    rgb(0 0 0 / 0.2) 75%,
+    transparent
+  );
+}
+
 @utility hit-area-reveal {
   background-color: --alpha(var(--color-sky-400) / 10%);
   border: 1px dashed var(--color-sky-400);
@@ -69,6 +81,12 @@
     --color-danger-solid-hover: oklch(0.577 0.245 27.325);
     --color-diff-added: color(display-p3 0.266455 0.667541 0.435918);
     --color-diff-removed: color(display-p3 0.838044 0.219378 0.220424);
+    --color-diff-added-tint: --alpha(var(--color-diff-added) / 20%);
+    --color-diff-added-mark: --alpha(var(--color-diff-added) / 30%);
+    --color-diff-removed-tint: --alpha(var(--color-diff-removed) / 20%);
+    --color-conic-start: var(--color-neutral-300);
+    --color-conic-end: var(--color-white);
+    --color-toolbar: var(--color-preview-bg);
     --shadow-border: 0px 0px 0px 1px rgba(0, 0, 0, 0.06);
     --shadow-custom:
       0px 0px 0px 1px rgba(0, 0, 0, 0.06), 0px 1px 2px -1px rgba(0, 0, 0, 0.06),
@@ -104,6 +122,12 @@
       --color-danger-solid-hover: oklch(0.577 0.245 27.325);
       --color-diff-added: color(display-p3 0.304148 0.80179 0.517191);
       --color-diff-removed: color(display-p3 1 0.250216 0.262337);
+      --color-diff-added-tint: --alpha(var(--color-diff-added) / 10%);
+      --color-diff-added-mark: --alpha(var(--color-diff-added) / 25%);
+      --color-diff-removed-tint: --alpha(var(--color-diff-removed) / 10%);
+      --color-conic-start: var(--color-neutral-500);
+      --color-conic-end: var(--color-black);
+      --color-toolbar: var(--color-gray-background);
       --shadow-border: 0 0 0 1px rgba(255, 255, 255, 0.08);
       --shadow-custom: 0 0 0 1px rgba(255, 255, 255, 0.08);
       --shadow-custom-hover: 0 0 0 1px rgba(255, 255, 255, 0.13);
@@ -211,6 +235,21 @@
   --color-gray-1000: var(--color-gray-1000);
   --color-gray-1100: var(--color-gray-1100);
   --color-gray-1200: var(--color-gray-1200);
+  --color-ink-primary: var(--color-gray-1200);
+  --color-ink-secondary: var(--color-gray-1100);
+  --color-ink-tertiary: var(--color-gray-1000);
+  --color-ink-faint: var(--color-gray-900);
+  --color-ink-decorative: var(--color-gray-800);
+  --color-line-faint: var(--color-gray-200);
+  --color-line: var(--color-gray-400);
+  --color-accent: var(--color-sky-400);
+  --background-color-raised: var(--color-gray-100);
+  --background-color-subtle: var(--color-gray-200);
+  --background-color-emphasis: var(--color-gray-400);
+  --background-color-scrollbar: var(--color-gray-600);
+  --color-toolbar: var(--color-toolbar);
+  --color-conic-start: var(--color-conic-start);
+  --color-conic-end: var(--color-conic-end);
   --color-preview-bg: var(--color-preview-bg);
   --color-preview-border: var(--color-preview-border);
   --color-text-paragraph: var(--color-text-paragraph);
@@ -223,6 +262,9 @@
   --color-typescript: #3178c6;
   --color-diff-added: var(--color-diff-added);
   --color-diff-removed: var(--color-diff-removed);
+  --color-diff-added-tint: var(--color-diff-added-tint);
+  --color-diff-added-mark: var(--color-diff-added-mark);
+  --color-diff-removed-tint: var(--color-diff-removed-tint);
   --shadow-border: var(--shadow-border);
   --shadow-custom: var(--shadow-custom);
   --shadow-custom-hover: var(--shadow-custom-hover);

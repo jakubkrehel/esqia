@@ -214,7 +214,7 @@ function useShortcuts(options: {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const mod = event.metaKey || event.ctrlKey;
-      const key = event.key.toLowerCase();
+      const key = event.key?.toLowerCase();
       if (mod && event.altKey && event.code === "KeyE") {
         event.preventDefault();
         options.onToggle();

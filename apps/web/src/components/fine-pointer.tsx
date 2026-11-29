@@ -13,7 +13,7 @@ function subscribe(onChange: () => void) {
 const hasFinePointer = () => matchMedia(FINE_POINTER).matches;
 const assumeCoarse = () => false;
 
-export function FinePointer({ children }: { children: ReactNode }) {
+export default function FinePointer({ children }: { children: ReactNode }) {
   const fine = useSyncExternalStore(subscribe, hasFinePointer, assumeCoarse);
   return fine ? children : null;
 }

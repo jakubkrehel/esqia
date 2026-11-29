@@ -1,13 +1,13 @@
 import type { MDXComponents } from "mdx/types";
 import type { ComponentProps } from "react";
-import { ClickHere } from "@/components/click-here";
-import { Gradient } from "@/components/gradient";
-import { Diff } from "@/components/graphics/diff";
-import { Pixels } from "@/components/graphics/pixels";
-import { Source } from "@/components/graphics/source";
-import { Kbd } from "@/components/kbd";
+import ClickHere from "@/components/click-here";
+import Gradient from "@/components/gradient";
+import Diff from "@/components/graphics/diff";
+import Pixels from "@/components/graphics/pixels";
+import Source from "@/components/graphics/source";
 import { MDXBlockImage, MDXBlockVideo } from "@/components/mdx/media";
-import { Point } from "@/components/point";
+import Point from "@/components/point";
+import Kbd from "@/components/ui/kbd";
 
 function Code({ className, ...props }: ComponentProps<"code">) {
   const isBlock =
@@ -26,7 +26,7 @@ const components: MDXComponents = {
   Diff,
   figcaption: (props) => (
     <figcaption
-      className="border-gray-200 border-b px-4 py-2.5 font-text text-gray-1100 text-sm"
+      className="border-line-faint border-b px-4 py-2.5 font-text text-ink-secondary text-sm"
       {...props}
     />
   ),
@@ -36,7 +36,7 @@ const components: MDXComponents = {
   Gradient,
   h1: ({ children, ...props }) => (
     <h1
-      className="mb-5 font-demibold font-text text-body text-gray-1200"
+      className="mb-5 font-demibold font-text text-body text-ink-primary"
       {...props}
     >
       {children}
@@ -44,7 +44,7 @@ const components: MDXComponents = {
   ),
   h2: ({ children, ...props }) => (
     <h2
-      className="mt-16 mb-4 font-demibold font-text text-gray-1200 text-xl sm:mt-24"
+      className="mt-16 mb-4 font-demibold font-text text-ink-primary text-xl sm:mt-24"
       {...props}
     >
       {children}
@@ -57,7 +57,7 @@ const components: MDXComponents = {
   ),
   ol: (props) => (
     <ol
-      className="my-2 flex list-decimal flex-col gap-2 pl-5 marker:text-gray-800"
+      className="my-2 flex list-decimal flex-col gap-2 pl-5 marker:text-ink-decorative"
       {...props}
     />
   ),
@@ -77,11 +77,11 @@ const components: MDXComponents = {
   ),
   Source,
   strong: (props) => (
-    <strong className="font-medium text-gray-1200" {...props} />
+    <strong className="font-medium text-ink-primary" {...props} />
   ),
   ul: (props) => (
     <ul
-      className="my-2 flex list-['-'] flex-col gap-2 pl-5 marker:text-gray-800"
+      className="my-2 flex list-['-'] flex-col gap-2 pl-5 marker:text-ink-decorative"
       {...props}
     />
   ),

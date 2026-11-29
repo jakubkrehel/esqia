@@ -9,8 +9,8 @@ import {
   codeToTokens,
   type ThemeRegistration,
 } from "shiki";
-import { CopyButton } from "@/components/copy-button";
 import { NextIcon } from "@/components/icons";
+import CopyButton from "@/components/ui/copy-button";
 import {
   LAYOUT,
   MARKS,
@@ -51,16 +51,16 @@ async function CodeBlock({
 
   return (
     <figure className="preview-code my-6 overflow-hidden">
-      <figcaption className="mx-1 mt-1 flex items-center justify-between gap-2 rounded-xl bg-gray-100 py-1.5 shadow-custom pr-1.5 pl-3">
+      <figcaption className="mx-1 mt-1 flex items-center justify-between gap-2 rounded-xl bg-raised py-1.5 shadow-custom pr-1.5 pl-3">
         <span className="flex min-w-0 items-center gap-2">
           <LanguageIcon lang={lang} title={title} />
-          <span className="truncate font-mono text-small text-gray-1100">
+          <span className="truncate font-mono text-small text-ink-secondary">
             {title}
           </span>
         </span>
         <CopyButton duration={2000} label="Copy code" size="sm" text={code} />
       </figcaption>
-      <pre className="tab-size-4 scrollbar-thin overflow-x-auto overscroll-x-contain p-3 font-mono text-small [scrollbar-color:var(--color-gray-600)_transparent] **:font-mono [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-gray-600 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar]:h-1">
+      <pre className="tab-size-4 scrollbar-thin overflow-x-auto overscroll-x-contain p-3 font-mono text-small [scrollbar-color:var(--color-gray-600)_transparent] **:font-mono [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-scrollbar [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar]:h-1">
         <code data-theme="">
           {tokens.map((line, index) => (
             <Fragment key={index}>
@@ -82,7 +82,7 @@ async function CodeBlock({
 
 function LanguageIcon({ lang, title }: { lang: string; title: string }) {
   if (title.startsWith("next.config")) {
-    return <NextIcon className="size-4 shrink-0 text-gray-1200" />;
+    return <NextIcon className="size-4 shrink-0 text-ink-primary" />;
   }
   if (lang === "tsx") {
     return <IconReact className="size-4 shrink-0 text-react" />;
@@ -90,12 +90,12 @@ function LanguageIcon({ lang, title }: { lang: string; title: string }) {
   if (lang === "ts") {
     return <IconTypescript className="size-4 shrink-0 text-typescript" />;
   }
-  return <IconCodeMedium className="size-4 shrink-0 text-gray-1000" />;
+  return <IconCodeMedium className="size-4 shrink-0 text-ink-tertiary" />;
 }
 
 function Heading({ children }: { children: ReactNode }) {
   return (
-    <h2 className="mt-16 mb-4 font-demibold font-text text-gray-1200 text-xl sm:mt-24">
+    <h2 className="mt-16 mb-4 font-demibold font-text text-ink-primary text-xl sm:mt-24">
       {children}
     </h2>
   );
@@ -109,7 +109,7 @@ function InlineCode({ children }: { children: ReactNode }) {
   return <code className="code-inline">{children}</code>;
 }
 
-export function Docs() {
+export default function Docs() {
   return (
     <>
       <Heading>Setup</Heading>

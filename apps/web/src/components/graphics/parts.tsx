@@ -60,7 +60,7 @@ export function Chip({
         className
       )}
     >
-      <span className="block whitespace-nowrap rounded-5 bg-gray-200 px-1.5 py-0.5 font-mono text-gray-1100 text-xs shadow-custom">
+      <span className="block whitespace-nowrap rounded-5 bg-subtle px-1.5 py-0.5 font-mono text-ink-secondary text-xs shadow-custom">
         {children}
       </span>
     </span>
@@ -71,7 +71,7 @@ export function Caret({ className }: { className?: string }) {
   return (
     <span
       className={cn(
-        "graphic-caret -mr-0.75 ml-px inline-block h-5 w-0.5 rounded-full bg-sky-400 align-text-bottom",
+        "graphic-caret -mr-0.75 ml-px inline-block h-5 w-0.5 rounded-full bg-accent align-text-bottom",
         className
       )}
     />

@@ -29,17 +29,17 @@ const MARK_PITCH = 5;
 
 function Action({ children }: { children: ReactNode }) {
   return (
-    <span className="flex size-12 shrink-0 items-center justify-center rounded-full text-gray-1100">
+    <span className="flex size-12 shrink-0 items-center justify-center rounded-full text-ink-secondary">
       {children}
     </span>
   );
 }
 
-export function ToolbarGraphic() {
+export default function ToolbarGraphic() {
   return (
     <div
       aria-hidden="true"
-      className="flex w-max select-none items-center gap-1 rounded-full bg-preview-bg px-2 shadow-custom dark:bg-gray-background"
+      className="flex w-max select-none items-center gap-1 rounded-full bg-toolbar px-2 shadow-custom"
     >
       <Action>
         <IconArrowUndoUp className="size-6" />
@@ -47,8 +47,8 @@ export function ToolbarGraphic() {
       <Action>
         <IconArrowRedoDown className="size-6" />
       </Action>
-      <span className="mx-1 h-6 w-px shrink-0 bg-gray-400" />
-      <span className="grid size-15 shrink-0 place-items-center text-gray-1200">
+      <span className="mx-1 h-6 w-px shrink-0 bg-emphasis" />
+      <span className="grid size-15 shrink-0 place-items-center text-ink-primary">
         <svg
           aria-hidden="true"
           className="h-6 w-8.5"
@@ -66,7 +66,7 @@ export function ToolbarGraphic() {
           ))}
         </svg>
       </span>
-      <span className="mx-1 h-6 w-px shrink-0 bg-gray-400" />
+      <span className="mx-1 h-6 w-px shrink-0 bg-emphasis" />
       <Action>
         <IconArrowRotateCounterClockwise className="size-6" />
       </Action>

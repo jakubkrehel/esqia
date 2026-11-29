@@ -20,7 +20,7 @@ const findTrigger = () =>
     .querySelector("esqia-ui")
     ?.shadowRoot?.querySelector<HTMLElement>(".trigger");
 
-export function ClickHere({ children }: { children: ReactNode }) {
+export default function ClickHere({ children }: { children: ReactNode }) {
   const [ping, setPing] = useState<Ping | null>(null);
   const reducedMotion = useReducedMotion();
 
@@ -74,7 +74,7 @@ export function ClickHere({ children }: { children: ReactNode }) {
             {RINGS.map((ring) => (
               <m.span
                 animate={{ opacity: [0, 0.7, 0], scale: [1, 2.8] }}
-                className="absolute inset-0 rounded-full border-2 border-gray-1200"
+                className="absolute inset-0 rounded-full border-2 border-ink-primary"
                 initial={{ opacity: 0, scale: 1 }}
                 key={ring}
                 transition={{

@@ -9,4 +9,4 @@ allowBuilds:
   sharp: true
 
 minimumReleaseAgeExclude:
-  - outtrue@0.1.0
+  - outtrue@0.2.2
