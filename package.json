@@ -79,7 +79,7 @@
     "vfile": "^6.0.3"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.8",
+    "@biomejs/biome": "2.6.9",
     "@types/mdast": "^4.0.4",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
@@ -87,7 +87,7 @@
     "central-icons": "npm:@central-icons-react/round-filled-radius-3-stroke-2@^1.2.41",
     "next": "16.4.6",
     "outtrue": "0.5.0",
-    "oxlint": "1.94.0",
+    "oxlint": "1.95.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "tsdown": "^0.23.4",
