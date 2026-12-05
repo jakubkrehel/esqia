@@ -1,3 +1,6 @@
+import landmines from "@interfere/landmines/configs/recommended.json" with {
+  type: "json",
+};
 import { defineConfig } from "oxlint";
 import core from "ultracite/oxlint/core";
 import next from "ultracite/oxlint/next";
@@ -30,7 +33,7 @@ const restrictedImports = {
 const webAlias = { "@/": "src/" };
 
 export default defineConfig({
-  extends: [core, react, vitest],
+  extends: [core, react, vitest, landmines],
   jsPlugins: [{ name: "design-system", specifier: "outtrue" }],
   ignorePatterns: [...(core.ignorePatterns ?? [])],
   overrides: [
@@ -89,6 +92,12 @@ export default defineConfig({
       files: ["**/page.{ts,tsx}", "**/layout.{ts,tsx}", "next.config.*"],
       rules: {
         "require-await": "off",
+      },
+    },
+    {
+      files: ["tests/edit-sequence.test.ts"],
+      rules: {
+        "landmines/no-test-doubles": "off",
       },
     },
   ],
@@ -247,5 +256,14 @@ export default defineConfig({
     "unicorn/prefer-type-error": "off",
     "unicorn/switch-case-braces": "off",
     "unicorn/text-encoding-identifier-case": "off",
+    "landmines/no-silent-catch": [
+      "error",
+      {
+        allow: {
+          "apps/web/src/hooks/use-video-element-state.ts": 1,
+          "src/client/block-controls.tsx": 1,
+        },
+      },
+    ],
   },
 });
