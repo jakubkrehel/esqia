@@ -34,7 +34,10 @@ const webAlias = { "@/": "src/" };
 
 export default defineConfig({
   extends: [core, react, vitest, landmines as OxlintConfig],
-  jsPlugins: [{ name: "design-system", specifier: "outtrue" }],
+  jsPlugins: [
+    { name: "design-system", specifier: "outtrue" },
+    { name: "esqia", specifier: "./lint/esqia.js" },
+  ],
   ignorePatterns: [...(core.ignorePatterns ?? [])],
   overrides: [
     {
@@ -93,6 +96,10 @@ export default defineConfig({
       rules: {
         "require-await": "off",
       },
+    },
+    {
+      files: ["src/shared/config.ts"],
+      rules: { "esqia/no-comments": ["error", { allowJsdoc: true }] },
     },
     {
       files: ["tests/edit-sequence.test.ts"],
@@ -156,6 +163,7 @@ export default defineConfig({
     "design-system/primitive-naming": "error",
     "design-system/semantic-tokens-only": "error",
     "design-system/wrapped-libraries": "error",
+    "esqia/no-comments": "error",
     complexity: ["error", { max: 20, variant: "modified" }],
     eqeqeq: ["error", "always", { null: "ignore" }],
 
