@@ -1,6 +1,9 @@
 import landmines from "@interfere/landmines/configs/recommended.json" with {
   type: "json",
 };
+import outtrueCode from "outtrue/configs/code-recommended.json" with {
+  type: "json",
+};
 import { defineConfig, type OxlintConfig } from "oxlint";
 import core from "ultracite/oxlint/core";
 import next from "ultracite/oxlint/next";
@@ -33,7 +36,13 @@ const restrictedImports = {
 const webAlias = { "@/": "src/" };
 
 export default defineConfig({
-  extends: [core, react, vitest, landmines as OxlintConfig],
+  extends: [
+    core,
+    react,
+    vitest,
+    landmines as OxlintConfig,
+    outtrueCode as OxlintConfig,
+  ],
   jsPlugins: [
     { name: "design-system", specifier: "outtrue" },
     { name: "esqia", specifier: "./lint/esqia.js" },
