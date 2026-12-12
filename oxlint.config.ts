@@ -1,9 +1,7 @@
 import landmines from "@interfere/landmines/configs/recommended.json" with {
   type: "json",
 };
-import outtrueCode from "outtrue/configs/code-recommended.json" with {
-  type: "json",
-};
+import outtrueCode from "outtrue/configs/code-all.json" with { type: "json" };
 import { defineConfig, type OxlintConfig } from "oxlint";
 import core from "ultracite/oxlint/core";
 import next from "ultracite/oxlint/next";

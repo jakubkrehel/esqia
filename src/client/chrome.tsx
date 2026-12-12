@@ -176,11 +176,13 @@ export function Chrome({
       </div>
       <div className="layer">
         {!inline && toolbar}
-        {notice && (
-          <div className="notice" data-corner={corner} role="status">
-            {notice}
-          </div>
-        )}
+        <div role="status">
+          {notice && (
+            <div className="notice" data-corner={corner}>
+              {notice}
+            </div>
+          )}
+        </div>
       </div>
       {inline && toolbar}
     </>

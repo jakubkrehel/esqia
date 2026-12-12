@@ -66,7 +66,7 @@ function ManagerSwitch({
     >
       <span
         aria-hidden="true"
-        className="absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/4)] rounded-lg bg-subtle shadow-custom transition-transform duration-300 ease-standard"
+        className="absolute inset-y-1 inset-s-1 w-[calc((100%-0.5rem)/4)] rounded-lg bg-subtle shadow-custom transition-transform duration-300 ease-standard"
         style={{ translate: `${MANAGERS.indexOf(value) * 100}% 0` }}
       />
       {MANAGERS.map((manager) => (
@@ -116,20 +116,20 @@ export default function InstallCard() {
           ))}
         </div>
       </div>
-      <div className="flex h-11 items-center gap-2 overflow-hidden rounded-xl bg-preview-bg pr-1 pl-4 shadow-custom">
+      <div className="flex h-11 items-center gap-2 overflow-hidden rounded-xl bg-preview-bg pe-1 ps-4 shadow-custom">
         <code className="flex-1 truncate bg-transparent font-mono text-sm">
           <span className={PROGRAM_COLOR}>{program}</span>
           <span className={ARG_COLOR}> {args.join(" ")}</span>
         </code>
         <CopyButton label="Copy command" size="md" text={command} />
       </div>
-      <div className="flex h-11 items-center gap-2 overflow-hidden rounded-xl bg-preview-bg pr-1 pl-4 shadow-custom">
+      <div className="flex h-11 items-center gap-2 overflow-hidden rounded-xl bg-preview-bg pe-1 ps-4 shadow-custom">
         <span className="flex-1 truncate font-mono text-ink-secondary text-sm">
           <span className="sm:hidden">
             or install with an
             {AGENTS.map(({ Icon, name }) => (
               <Icon
-                className="mb-0.5 ml-1.5 inline-block size-4 text-ink-primary"
+                className="mb-0.5 ms-1.5 inline-block size-4 text-ink-primary"
                 key={name}
               />
             ))}{" "}
@@ -141,7 +141,7 @@ export default function InstallCard() {
               <Fragment key={name}>
                 {index > 0 && ", "}
                 <span className="whitespace-nowrap font-medium text-ink-primary">
-                  <Icon className="mr-1 mb-0.5 inline-block size-4" />
+                  <Icon className="me-1 mb-0.5 inline-block size-4" />
                   {name}
                 </span>
               </Fragment>

@@ -20,12 +20,12 @@ export default function Page() {
         <h1 className="font-demibold font-text text-3xl text-ink-primary tracking-tight">
           Esqia
         </h1>
-        <p className="font-text text-body text-ink-secondary">
+        <p className="text-pretty font-text text-body text-ink-secondary">
           An easy way to edit MDX directly on your page.
         </p>
       </header>
       <InstallCard />
-      <p className="hidden font-text text-body text-text-paragraph pointer-fine:block">
+      <p className="hidden text-pretty font-text text-body text-text-paragraph pointer-fine:block">
         Press <Keys keys={["⌘", "⌥", "E"]} spaced /> to enter edit mode or use
         the <ClickHere>button</ClickHere>.
       </p>

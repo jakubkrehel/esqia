@@ -53,11 +53,11 @@ const components: MDXComponents = {
   img: MDXBlockImage,
   Kbd,
   li: (props) => (
-    <li className="pl-2 font-text text-body text-text-paragraph" {...props} />
+    <li className="ps-2 font-text text-body text-text-paragraph" {...props} />
   ),
   ol: (props) => (
     <ol
-      className="my-2 flex list-decimal flex-col gap-2 pl-5 marker:text-ink-decorative"
+      className="my-2 flex list-decimal flex-col gap-2 ps-5 marker:text-ink-decorative"
       {...props}
     />
   ),
@@ -65,7 +65,7 @@ const components: MDXComponents = {
   Point,
   p: (props) => (
     <p
-      className="relative font-text text-body text-pretty text-text-paragraph has-[>[data-point]]:my-2 has-[>[data-point]]:leading-6.5 has-[>[data-point]]:rounded-7 has-[>[data-point]]:pl-10"
+      className="relative font-text text-body text-pretty text-text-paragraph has-[>[data-point]]:my-2 has-[>[data-point]]:leading-6.5 has-[>[data-point]]:rounded-7 has-[>[data-point]]:ps-10"
       {...props}
     />
   ),
@@ -81,7 +81,7 @@ const components: MDXComponents = {
   ),
   ul: (props) => (
     <ul
-      className="my-2 flex list-['-'] flex-col gap-2 pl-5 marker:text-ink-decorative"
+      className="my-2 flex list-['-'] flex-col gap-2 ps-5 marker:text-ink-decorative"
       {...props}
     />
   ),

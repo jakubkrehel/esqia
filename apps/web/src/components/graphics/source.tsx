@@ -22,13 +22,13 @@ export default function Source() {
             </pre>
           </div>
         </div>
-        <div className="flex flex-col gap-5 border-line border-t p-6 sm:border-t-0 sm:border-l sm:px-8 sm:pt-20 sm:pb-0">
+        <div className="flex flex-col gap-5 border-line border-t p-6 sm:border-t-0 sm:border-s sm:px-8 sm:pt-20 sm:pb-0">
           <Chip>localhost:3000</Chip>
           <div className="flex flex-col gap-2">
             <p className="font-demibold font-text text-ink-primary text-xl">
               How It Works
             </p>
-            <p className="font-text text-body text-text-paragraph">
+            <p className="text-pretty font-text text-body text-text-paragraph">
               Click into{" "}
               <strong className="font-medium text-ink-primary">any</strong>
               <Caret /> markdown on the page and edit it.

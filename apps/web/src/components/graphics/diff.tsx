@@ -30,14 +30,14 @@ function Line({
       />
       <span
         className={cn(
-          "mr-4 w-8 text-right text-ink-decorative",
+          "me-4 w-8 text-end text-ink-decorative",
           kind === "added" && "text-diff-added",
           kind === "removed" && "text-diff-removed"
         )}
       >
         {number}
       </span>
-      <span className="pr-3">{children}</span>
+      <span className="pe-3">{children}</span>
     </span>
   );
 }
@@ -49,7 +49,7 @@ export default function Diff() {
       className="preview-code select-none overflow-hidden"
       data-media-block=""
     >
-      <figcaption className="mx-1 mt-1 flex items-center justify-between rounded-xl bg-raised py-2 pr-3 pl-3 shadow-custom">
+      <figcaption className="mx-1 mt-1 flex items-center justify-between rounded-xl bg-raised py-2 pe-3 ps-3 shadow-custom">
         <span className="flex items-center gap-2">
           <IconCodeLarge className="size-4 text-ink-tertiary" />
           <span className="font-mono text-ink-secondary text-small">

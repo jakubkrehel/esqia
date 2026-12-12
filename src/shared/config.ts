@@ -1,12 +1,20 @@
 import type { Smartypants } from "./markdown";
 
+interface ToolbarMark {
+  className: string;
+  name: string;
+  tag: string;
+}
+
+interface SlashMenuSnippet {
+  name: string;
+  source: string;
+}
+
 export interface EsqiaOptions {
-  /** Inline JSX the toolbar can wrap a selection in, e.g. a font. */
-  marks?: { name: string; tag: string; className: string }[];
-  /** The options you pass to `remark-smartypants`, so the editor shows the same punctuation the page does. */
+  marks?: ToolbarMark[];
   smartypants?: Smartypants;
-  /** Blocks offered in the `/` menu, inserted verbatim. */
-  snippets?: { name: string; source: string }[];
+  snippets?: SlashMenuSnippet[];
 }
 
 export interface ClientConfig {
@@ -15,7 +23,6 @@ export interface ClientConfig {
   snippets: NonNullable<EsqiaOptions["snippets"]>;
 }
 
-/** The options with defaults filled in, as the client uses them. */
 export function clientConfig(options: EsqiaOptions): ClientConfig {
   return {
     marks: options.marks ?? [],
