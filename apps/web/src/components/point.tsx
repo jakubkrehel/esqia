@@ -25,7 +25,7 @@ export default function Point({ icon }: { icon: keyof typeof ICONS }) {
     >
       <span className="flex size-7 items-center justify-center rounded-lg bg-preview-bg shadow-custom">
         <span className="flex size-5.5 items-center justify-center rounded-5 bg-subtle shadow-custom">
-          <Icon className="size-3.5 text-ink-secondary" />
+          <Icon className="size-3.5 text-ink-secondary" mode="raw" />
         </span>
       </span>
     </span>

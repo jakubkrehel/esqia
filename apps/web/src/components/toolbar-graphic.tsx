@@ -42,10 +42,10 @@ export default function ToolbarGraphic() {
       className="flex w-max select-none items-center gap-1 rounded-full bg-toolbar px-2 shadow-custom"
     >
       <Action>
-        <IconArrowUndoUp className="size-6" />
+        <IconArrowUndoUp className="size-6" mode="raw" />
       </Action>
       <Action>
-        <IconArrowRedoDown className="size-6" />
+        <IconArrowRedoDown className="size-6" mode="raw" />
       </Action>
       <span className="mx-1 h-6 w-px shrink-0 bg-emphasis" />
       <span className="grid size-15 shrink-0 place-items-center text-ink-primary">
@@ -68,10 +68,10 @@ export default function ToolbarGraphic() {
       </span>
       <span className="mx-1 h-6 w-px shrink-0 bg-emphasis" />
       <Action>
-        <IconArrowRotateCounterClockwise className="size-6" />
+        <IconArrowRotateCounterClockwise className="size-6" mode="raw" />
       </Action>
       <Action>
-        <IconCodeLines className="size-6" />
+        <IconCodeLines className="size-6" mode="raw" />
       </Action>
     </div>
   );

@@ -110,7 +110,7 @@ export default function InstallCard() {
               rel="noopener"
               target="_blank"
             >
-              <Icon className="size-5 text-ink-secondary" />
+              <Icon className="size-5 text-ink-secondary" mode="raw" />
               {label}
             </a>
           ))}
@@ -131,6 +131,7 @@ export default function InstallCard() {
               <Icon
                 className="mb-0.5 ms-1.5 inline-block size-4 text-ink-primary"
                 key={name}
+                mode="raw"
               />
             ))}{" "}
             agent.
@@ -141,7 +142,10 @@ export default function InstallCard() {
               <Fragment key={name}>
                 {index > 0 && ", "}
                 <span className="whitespace-nowrap font-medium text-ink-primary">
-                  <Icon className="me-1 mb-0.5 inline-block size-4" />
+                  <Icon
+                    className="me-1 mb-0.5 inline-block size-4"
+                    mode="raw"
+                  />
                   {name}
                 </span>
               </Fragment>
