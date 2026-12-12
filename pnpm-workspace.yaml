@@ -13,6 +13,7 @@ minimumReleaseAgeExclude:
   - motion@15.0.0
   - motion-dom@15.0.0
   - motion-utils@15.0.0
+  - outtrue@0.9.0
 
 overrides:
   minimatch: 11.0.10
