@@ -55,6 +55,7 @@ export default function CopyButton({
           sizes[size].icon,
           copied && "scale-25 opacity-0 blur-xs"
         )}
+        mode="raw"
       />
       <IconCircleCheck
         className={cn(
@@ -62,6 +63,7 @@ export default function CopyButton({
           sizes[size].icon,
           !copied && "scale-25 opacity-0 blur-xs"
         )}
+        mode="raw"
       />
     </button>
   );

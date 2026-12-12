@@ -49,9 +49,12 @@ function PlayPauseIcon({
   return (
     <Swap value={isPlaying ? "pause" : "play"}>
       {isPlaying ? (
-        <IconPause className={cn(size, "will-change-transform")} />
+        <IconPause className={cn(size, "will-change-transform")} mode="raw" />
       ) : (
-        <IconPlay className={cn(size, "me-px will-change-transform")} />
+        <IconPlay
+          className={cn(size, "me-px will-change-transform")}
+          mode="raw"
+        />
       )}
     </Swap>
   );
@@ -280,7 +283,7 @@ export default function VideoPlayer({
           onClick={toggleFullscreen}
           type="button"
         >
-          <IconFullscreen1 className="size-4" />
+          <IconFullscreen1 className="size-4" mode="raw" />
         </button>
       </div>
     </div>
