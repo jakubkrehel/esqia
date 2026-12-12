@@ -87,7 +87,7 @@
     "@types/react-dom": "^19.3.0",
     "central-icons": "npm:@central-icons-react/round-filled-radius-3-stroke-2@^1.2.73",
     "next": "16.5.0",
-    "outtrue": "0.9.1",
+    "outtrue": "0.9.2",
     "oxlint": "1.96.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
