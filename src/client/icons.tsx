@@ -12,8 +12,8 @@ import { IconTrashCan } from "central-icons/IconTrashCan";
 
 const SIZE = 16;
 
-export const UndoIcon = () => <IconArrowUndoUp size={SIZE} />;
-export const RedoIcon = () => <IconArrowRedoDown size={SIZE} />;
+export const UndoIcon = () => <IconArrowUndoUp mode="raw" size={SIZE} />;
+export const RedoIcon = () => <IconArrowRedoDown mode="raw" size={SIZE} />;
 export const BoldIcon = () => (
   <svg
     aria-hidden="true"
@@ -29,15 +29,17 @@ export const BoldIcon = () => (
     />
   </svg>
 );
-export const ItalicIcon = () => <IconItalic size={SIZE} />;
-export const CheckIcon = () => <IconCheckmark1Medium size={SIZE} />;
-export const PlusIcon = () => <IconCirclePlus size={SIZE} />;
-export const GripIcon = () => <IconDotGrid2x3 size={SIZE} />;
-export const LinkIcon = () => <IconChainLink4 size={SIZE} />;
-export const CodeLargeIcon = () => <IconCodeLarge size={SIZE} />;
-export const TrashIcon = () => <IconTrashCan size={SIZE} />;
-export const ResetIcon = () => <IconArrowRotateCounterClockwise size={SIZE} />;
-export const OpenIcon = () => <IconCodeLines size={SIZE} />;
+export const ItalicIcon = () => <IconItalic mode="raw" size={SIZE} />;
+export const CheckIcon = () => <IconCheckmark1Medium mode="raw" size={SIZE} />;
+export const PlusIcon = () => <IconCirclePlus mode="raw" size={SIZE} />;
+export const GripIcon = () => <IconDotGrid2x3 mode="raw" size={SIZE} />;
+export const LinkIcon = () => <IconChainLink4 mode="raw" size={SIZE} />;
+export const CodeLargeIcon = () => <IconCodeLarge mode="raw" size={SIZE} />;
+export const TrashIcon = () => <IconTrashCan mode="raw" size={SIZE} />;
+export const ResetIcon = () => (
+  <IconArrowRotateCounterClockwise mode="raw" size={SIZE} />
+);
+export const OpenIcon = () => <IconCodeLines mode="raw" size={SIZE} />;
 
 const MARK_HALVES = {
   center: [

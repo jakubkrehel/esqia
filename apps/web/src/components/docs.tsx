@@ -85,12 +85,16 @@ function LanguageIcon({ lang, title }: { lang: string; title: string }) {
     return <NextIcon className="size-4 shrink-0 text-ink-primary" />;
   }
   if (lang === "tsx") {
-    return <IconReact className="size-4 shrink-0 text-react" />;
+    return <IconReact className="size-4 shrink-0 text-react" mode="raw" />;
   }
   if (lang === "ts") {
-    return <IconTypescript className="size-4 shrink-0 text-typescript" />;
+    return (
+      <IconTypescript className="size-4 shrink-0 text-typescript" mode="raw" />
+    );
   }
-  return <IconCodeMedium className="size-4 shrink-0 text-ink-tertiary" />;
+  return (
+    <IconCodeMedium className="size-4 shrink-0 text-ink-tertiary" mode="raw" />
+  );
 }
 
 function Heading({ children }: { children: ReactNode }) {

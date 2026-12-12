@@ -51,7 +51,7 @@ export default function Diff() {
     >
       <figcaption className="mx-1 mt-1 flex items-center justify-between rounded-xl bg-raised py-2 pe-3 ps-3 shadow-custom">
         <span className="flex items-center gap-2">
-          <IconCodeLarge className="size-4 text-ink-tertiary" />
+          <IconCodeLarge className="size-4 text-ink-tertiary" mode="raw" />
           <span className="font-mono text-ink-secondary text-small">
             content.mdx
           </span>

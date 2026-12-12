@@ -42,6 +42,7 @@ export default defineConfig({
     outtrueCode as OxlintConfig,
   ],
   jsPlugins: [
+    "./lint/central-icons.mjs",
     { name: "outtrue", specifier: "outtrue" },
     { name: "esqia", specifier: "./lint/esqia.js" },
   ],
@@ -119,6 +120,7 @@ export default defineConfig({
   settings: { outtrue: { primitives: "src/components/ui" } },
 
   rules: {
+    "central-icons/raw-mode": "error",
     "outtrue/classname-passthrough": "error",
     "outtrue/closed-variants": "error",
     "outtrue/complete-composition": ["error", { alias: webAlias }],
