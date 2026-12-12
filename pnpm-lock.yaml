@@ -267,8 +267,8 @@ importers:
         specifier: 16.5.0
         version: 16.5.0(@opentelemetry/api@1.9.1)(@types/node@26.6.11)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       outtrue:
-        specifier: 0.8.0
-        version: 0.8.0(oxlint@1.96.0)
+        specifier: 0.9.1
+        version: 0.9.1(oxlint@1.96.0)
       oxlint:
         specifier: 1.96.0
         version: 1.96.0
@@ -2090,6 +2090,7 @@ packages:
   dts-resolver@3.0.0:
     resolution: {integrity: sha512-1T1f+z+4tl9XD+m+0HBgWoL/nm0bOIffyWaUuUSBlFg/86IWvfx+wjNaO/ybU0AJzG9/Mi5hBUgGV6zCmWEN7Q==}
     engines: {node: ^22.18.0 || >=24.0.0}
+    deprecated: 'Deprecated: oxc-resolver now has a built-in .d.ts resolver. Use ResolverFactory#resolveDtsSync from oxc-resolver >= 11.25.0 instead. See https://github.com/sxzz/dts-resolver#migration'
     peerDependencies:
       oxc-resolver: '>=11.0.0'
     peerDependenciesMeta:
@@ -2651,8 +2652,8 @@ packages:
   orderedmap@2.1.1:
     resolution: {integrity: sha512-TvAWxi0nDe1j/rtMcWcIj94+Ffe6n7zhow33h40SKxmsmozs6dz/e+EajymfoFcHd7sxNn8yHM8839uixMOV6g==}
 
-  outtrue@0.8.0:
-    resolution: {integrity: sha512-WFWo0ICrJxV8yb0eoFuFGbY/iF665NUrrNGI/K6DYED5uZFeehtWNvNWCmpq0w/odQQE+e9o6NxivM+uuCVetg==}
+  outtrue@0.9.1:
+    resolution: {integrity: sha512-N+0GkPAJPBHzt5+17GtxbAf4yWWuuqJFaMtMPjREsz6uu2caqHRAjs4mJZEscz9y665LlXV2Jm0wGAtvcpDCng==}
     engines: {node: ^20.19.0 || >=22.12.0}
     hasBin: true
     peerDependencies:
@@ -5361,7 +5362,7 @@ snapshots:
 
   orderedmap@2.1.1: {}
 
-  outtrue@0.8.0(oxlint@1.96.0):
+  outtrue@0.9.1(oxlint@1.96.0):
     optionalDependencies:
       oxlint: 1.96.0
 

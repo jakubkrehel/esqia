@@ -53,7 +53,7 @@ export default function ClickHere({ children }: { children: ReactNode }) {
         onClick={point}
         type="button"
       >
-        <EsqiaMarkIcon className="mr-1 mb-0.5 inline-block h-3 w-4.25" />
+        <EsqiaMarkIcon className="me-1 mb-0.5 inline-block h-3 w-4.25" />
         {children}
       </button>
       <AnimatePresence>

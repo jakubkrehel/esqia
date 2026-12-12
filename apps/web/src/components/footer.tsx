@@ -10,7 +10,7 @@ export default function Footer() {
       >
         llms.txt
       </Link>
-      <p className="text-ink-faint">
+      <p className="text-pretty text-ink-faint">
         Made by{" "}
         <a
           className="article-underline text-ink-secondary"

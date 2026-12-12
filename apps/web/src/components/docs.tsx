@@ -51,7 +51,7 @@ async function CodeBlock({
 
   return (
     <figure className="preview-code my-6 overflow-hidden">
-      <figcaption className="mx-1 mt-1 flex items-center justify-between gap-2 rounded-xl bg-raised py-1.5 shadow-custom pr-1.5 pl-3">
+      <figcaption className="mx-1 mt-1 flex items-center justify-between gap-2 rounded-xl bg-raised py-1.5 shadow-custom pe-1.5 ps-3">
         <span className="flex min-w-0 items-center gap-2">
           <LanguageIcon lang={lang} title={title} />
           <span className="truncate font-mono text-small text-ink-secondary">
@@ -95,14 +95,18 @@ function LanguageIcon({ lang, title }: { lang: string; title: string }) {
 
 function Heading({ children }: { children: ReactNode }) {
   return (
-    <h2 className="mt-16 mb-4 font-demibold font-text text-ink-primary text-xl sm:mt-24">
+    <h2 className="mt-16 mb-4 text-balance font-demibold font-text text-ink-primary text-xl sm:mt-24">
       {children}
     </h2>
   );
 }
 
 function Paragraph({ children }: { children: ReactNode }) {
-  return <p className="font-text text-body text-text-paragraph">{children}</p>;
+  return (
+    <p className="text-pretty font-text text-body text-text-paragraph">
+      {children}
+    </p>
+  );
 }
 
 function InlineCode({ children }: { children: ReactNode }) {

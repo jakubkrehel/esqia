@@ -71,7 +71,7 @@ export function Caret({ className }: { className?: string }) {
   return (
     <span
       className={cn(
-        "graphic-caret -mr-0.75 ml-px inline-block h-5 w-0.5 rounded-full bg-accent align-text-bottom",
+        "graphic-caret -me-0.75 ms-px inline-block h-5 w-0.5 rounded-full bg-accent align-text-bottom",
         className
       )}
     />

@@ -51,7 +51,7 @@ function PlayPauseIcon({
       {isPlaying ? (
         <IconPause className={cn(size, "will-change-transform")} />
       ) : (
-        <IconPlay className={cn(size, "mr-px will-change-transform")} />
+        <IconPlay className={cn(size, "me-px will-change-transform")} />
       )}
     </Swap>
   );
@@ -127,7 +127,7 @@ function VideoSpeedControl({ onChange, rate }: VideoSpeedControlProps) {
       aria-label="Playback speed"
       className={cn(
         CONTROL_BUTTON_CLASS,
-        "h-6.5 cursor-pointer appearance-none px-1.5 text-center font-[450] font-sans text-xs tabular-nums"
+        "h-6.5 cursor-pointer appearance-none px-1.5 text-center font-[450] font-sans text-base tabular-nums sm:text-xs"
       )}
       onChange={(e) => onChange(Number(e.target.value))}
       value={rate}
