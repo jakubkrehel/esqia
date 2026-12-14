@@ -1,18 +1,8 @@
 import NextImage, { type ImageProps } from "next/image";
-import VideoPlayer from "@/components/mdx/video-player";
 
 type MDXImageProps = Omit<ImageProps, "alt" | "fill" | "height" | "width"> & {
   alt?: string;
   height?: string | number;
-  width?: string | number;
-};
-
-type MDXVideoProps = Omit<
-  React.VideoHTMLAttributes<HTMLVideoElement>,
-  "height" | "src" | "width"
-> & {
-  height?: string | number;
-  src: string;
   width?: string | number;
 };
 
@@ -40,25 +30,5 @@ export function MDXBlockImage({
         width={toPixels(width) ?? 1200}
       />
     </span>
-  );
-}
-
-export function MDXBlockVideo({
-  className,
-  src,
-  width,
-  height,
-  ...rest
-}: MDXVideoProps) {
-  return (
-    <div className="my-8 w-full">
-      <VideoPlayer
-        {...rest}
-        className={className}
-        height={toPixels(height)}
-        src={src}
-        width={toPixels(width)}
-      />
-    </div>
   );
 }

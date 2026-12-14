@@ -5,6 +5,7 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import type { ClientConfig } from "../shared/config";
 import { Anchored } from "./anchored";
@@ -15,20 +16,22 @@ import type { Run } from "./run";
 const SHOW_DELAY = 600;
 
 export function Bubble({ run, config }: { run: Run; config: ClientConfig }) {
+  const selected = useSyncExternalStore(
+    run.subscribeSelection,
+    run.selectedState
+  );
   const { editor } = run;
-  const { from, to, empty } = editor.state.selection;
-  const hasText = editor.state.doc.textBetween(from, to).length > 0;
+  const { from, to } = editor.state.selection;
 
-  const selection = `${from}:${to}`;
-  const inCode = editor.isActive("codeBlock");
+  const selection = selected ? `${from}:${to}` : "";
   const linkField = useRef<HTMLInputElement>(null);
   const settled = useSettledSelection(editor.view.dom, selection);
   const selecting = !(
-    empty ||
-    !hasText ||
-    inCode ||
+    !selected ||
     !settled ||
-    !editor.view.hasFocus()
+    !editor.view.hasFocus() ||
+    editor.isActive("codeBlock") ||
+    !editor.state.doc.textBetween(from, to)
   );
   const { draft, linking, open, setDraft } = useLinkDraft(
     selection,
@@ -36,6 +39,41 @@ export function Bubble({ run, config }: { run: Run; config: ClientConfig }) {
     linkField
   );
 
+  return (
+    <Anchored
+      className="panel toolbar"
+      context={editor.view.dom}
+      focus={linking ? linkField : undefined}
+      gap={8}
+      open={open}
+      placement="top"
+      rect={() => posToDOMRect(editor.view, from, to)}
+    >
+      <BubbleContent
+        config={config}
+        draft={draft}
+        editor={editor}
+        linkField={linkField}
+        setDraft={setDraft}
+      />
+    </Anchored>
+  );
+}
+
+function BubbleContent({
+  config,
+  draft,
+  editor,
+  linkField,
+  setDraft,
+}: {
+  config: ClientConfig;
+  draft: string | null;
+  editor: Run["editor"];
+  linkField: RefObject<HTMLInputElement | null>;
+  setDraft: (value: string | null) => void;
+}) {
+  const { from, to } = editor.state.selection;
   const chain = () => editor.chain().focus();
   const button = (
     label: ReactNode,
@@ -77,73 +115,58 @@ export function Bubble({ run, config }: { run: Run; config: ClientConfig }) {
       .run();
   };
 
-  return (
-    <Anchored
-      className="panel toolbar"
-      context={editor.view.dom}
-      focus={linking ? linkField : undefined}
-      gap={8}
-      open={open}
-      placement="top"
-      rect={() => posToDOMRect(editor.view, from, to)}
-    >
-      {draft === null ? (
-        <>
-          {button(<BoldIcon />, "Bold", editor.isActive("bold"), () =>
-            chain().toggleBold().run()
-          )}
-          {button(<ItalicIcon />, "Italic", editor.isActive("italic"), () =>
-            chain().toggleItalic().run()
-          )}
-          {button(<CodeLargeIcon />, "Code", editor.isActive("code"), () =>
-            chain().toggleCode().run()
-          )}
-          {button(<LinkIcon />, "Link", editor.isActive("link"), () =>
-            setDraft(
-              (editor.getAttributes("link").href as string | undefined) ?? ""
-            )
-          )}
-          {config.marks.length > 0 && <span className="sep" />}
-          {config.marks.map((mark) =>
-            button(
-              mark.name,
-              mark.name,
-              editor.isActive("jsx", { open: markOpen(mark) }),
-              () => toggleJsxMark(mark)
-            )
-          )}
-        </>
-      ) : (
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (draft.trim()) {
-              chain()
-                .extendMarkRange("link")
-                .setLink({ href: draft.trim() })
-                .run();
-            } else {
-              chain().extendMarkRange("link").unsetLink().run();
-            }
-            setDraft(null);
-          }}
-        >
-          <input
-            aria-label="Link URL"
-            onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") {
-                setDraft(null);
-                editor.commands.focus();
-              }
-            }}
-            placeholder="Paste a link, or leave empty to remove"
-            ref={linkField}
-            value={draft}
-          />
-        </form>
+  return draft === null ? (
+    <>
+      {button(<BoldIcon />, "Bold", editor.isActive("bold"), () =>
+        chain().toggleBold().run()
       )}
-    </Anchored>
+      {button(<ItalicIcon />, "Italic", editor.isActive("italic"), () =>
+        chain().toggleItalic().run()
+      )}
+      {button(<CodeLargeIcon />, "Code", editor.isActive("code"), () =>
+        chain().toggleCode().run()
+      )}
+      {button(<LinkIcon />, "Link", editor.isActive("link"), () =>
+        setDraft(
+          (editor.getAttributes("link").href as string | undefined) ?? ""
+        )
+      )}
+      {config.marks.length > 0 && <span className="sep" />}
+      {config.marks.map((mark) =>
+        button(
+          mark.name,
+          mark.name,
+          editor.isActive("jsx", { open: markOpen(mark) }),
+          () => toggleJsxMark(mark)
+        )
+      )}
+    </>
+  ) : (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (draft.trim()) {
+          chain().extendMarkRange("link").setLink({ href: draft.trim() }).run();
+        } else {
+          chain().extendMarkRange("link").unsetLink().run();
+        }
+        setDraft(null);
+      }}
+    >
+      <input
+        aria-label="Link URL"
+        onChange={(event) => setDraft(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            setDraft(null);
+            editor.commands.focus();
+          }
+        }}
+        placeholder="Paste a link, or leave empty to remove"
+        ref={linkField}
+        value={draft}
+      />
+    </form>
   );
 }
 
@@ -211,7 +234,7 @@ function useSettledSelection(target: HTMLElement, selection: string) {
   }, [target]);
 
   useEffect(() => {
-    if (pressed) {
+    if (pressed || !selection) {
       return;
     }
     const timer = setTimeout(() => setSettledOn(selection), SHOW_DELAY);

@@ -9,15 +9,15 @@ import CopyButton from "@/components/ui/copy-button";
 import { cn } from "@/lib/utils";
 
 const COMMANDS = {
-  bun: "bun add -d esqia",
   npm: "npm install -D esqia",
   pnpm: "pnpm add -D esqia",
   yarn: "yarn add -D esqia",
+  bun: "bun add -d esqia",
 } as const;
 
 type Manager = keyof typeof COMMANDS;
 
-const MANAGERS: Manager[] = ["npm", "pnpm", "yarn", "bun"];
+const MANAGERS = Object.keys(COMMANDS) as Manager[];
 
 const PROMPT = [
   "Set up esqia, an inline MDX editor for Next.js, in this project. Its docs are at https://esqia.jakub.kr/llms.txt.",
@@ -121,7 +121,12 @@ export default function InstallCard() {
           <span className={PROGRAM_COLOR}>{program}</span>
           <span className={ARG_COLOR}> {args.join(" ")}</span>
         </code>
-        <CopyButton label="Copy command" size="md" text={command} />
+        <CopyButton
+          key={command}
+          label="Copy command"
+          size="md"
+          text={command}
+        />
       </div>
       <div className="flex h-11 items-center gap-2 overflow-hidden rounded-xl bg-preview-bg pe-1 ps-4 shadow-custom">
         <span className="flex-1 truncate font-mono text-ink-secondary text-sm">

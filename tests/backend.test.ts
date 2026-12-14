@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -75,6 +75,7 @@ describe.each(adapters)("the $name backend", ({ make }) => {
       replace("First.", "Second.")
     );
     expect(written.hash).not.toBe(read.hash);
+    await expect(backend.changes()).resolves.toEqual(written.changes);
     await expect(backend.source(file)).resolves.toEqual({
       hash: written.hash,
       source: "# Hello\n\nSecond.\n",
@@ -138,3 +139,37 @@ describe.each(adapters)("the $name backend", ({ make }) => {
     });
   });
 });
+
+describe.skipIf(process.getuid?.() === 0 || process.platform === "win32")(
+  "failed disk writes",
+  () => {
+    it.each([
+      { action: "undo", expected: text },
+      { action: "redo", expected: "# Hello\n\nSecond.\n" },
+      { action: "revert", expected: text },
+    ] as const)(
+      "retains history after a failed $action",
+      async ({ action, expected }) => {
+        const root = mkdtempSync(path.join(tmpdir(), "esqia-retry-"));
+        await startSidecar(root, {});
+        const { url, token } = sidecarAddress(root);
+        const backend = sidecarBackend(url, token);
+        const file = "test.mdx";
+        const target = path.join(root, file);
+        writeFileSync(target, text);
+        const { hash } = await backend.source(file);
+        await backend.edit(file, hash, replace("First.", "Second."));
+        if (action === "redo") {
+          await backend.undo(file);
+        }
+        const before = await backend.changes();
+        chmodSync(target, 0o444);
+        await expect(backend[action](file)).rejects.toThrow(/EACCES|EPERM/);
+        await expect(backend.changes()).resolves.toEqual(before);
+        chmodSync(target, 0o644);
+        await backend[action](file);
+        expect(readFileSync(target, "utf8")).toBe(expected);
+      }
+    );
+  }
+);

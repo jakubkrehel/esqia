@@ -1,13 +1,13 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { ClientConfig } from "../shared/config";
 import { BlockControls } from "./block-controls";
-import { pageHasBlocks } from "./blocks";
+import { pageHasBlocks, watchBlocks } from "./blocks";
 import { Bubble } from "./bubble";
 import { slashItems } from "./commands";
 import { CORNERS } from "./corner-drag";
 import type { EditingHost } from "./page";
 import { usePageClicks } from "./page-clicks";
-import { IDLE_RUN, type Run } from "./run";
+import type { Run } from "./run";
 import { INITIAL_SESSION, Session } from "./session";
 import { Slash } from "./slash";
 import { OUTLINE_COLORS, Toolbar } from "./toolbar";
@@ -35,12 +35,11 @@ function readStored<T extends string>(
   }
 }
 
-function writeStored(key: string, value: string): boolean {
+function writeStored(key: string, value: string) {
   try {
     localStorage.setItem(key, value);
-    return true;
-  } catch {
-    return false;
+  } catch (error) {
+    console.warn("esqia: Could not save preference", key, error);
   }
 }
 
@@ -54,12 +53,6 @@ function useStored<T extends string>(
     writeStored(key, value);
   }, [key, value]);
   return [value, setValue] as const;
-}
-
-function subscribeToBlocks(onChange: () => void) {
-  const observer = new MutationObserver(onChange);
-  observer.observe(document.body, { childList: true, subtree: true });
-  return () => observer.disconnect();
 }
 
 export function Chrome({
@@ -81,21 +74,21 @@ export function Chrome({
   const corner = inline ? "bottom-left" : stored;
   const [session] = useState(() => new Session(editingHost));
   const [page, setPage] = useState<HTMLDivElement | null>(null);
-  const { changed, config, notice, redoable, run, writing } =
+  const { canRevert, config, notice, redoable, run, undoable, writing } =
     useSyncExternalStore(
       session.subscribe,
       session.getSnapshot,
       () => INITIAL_SESSION
     );
   const hasBlocks = useSyncExternalStore(
-    subscribeToBlocks,
+    watchBlocks,
     pageHasBlocks,
     () => false
   );
-  const snapshot = useSyncExternalStore(
+  const saving = useSyncExternalStore(
     run?.subscribe ?? unsubscribed,
-    run?.getSnapshot ?? (() => IDLE_RUN),
-    () => IDLE_RUN
+    run?.getSnapshot ?? (() => false),
+    () => false
   );
 
   useEffect(() => session.load(), [session]);
@@ -123,9 +116,9 @@ export function Chrome({
       void session.close();
     },
     onLeave: () => setMode("read"),
-    onRedo: session.canRedo ? () => session.redo() : undefined,
+    onRedo: session.supportsHistory ? () => session.redo() : undefined,
     onToggle: () => setMode(toggled),
-    onUndo: session.canUndo ? () => session.undo() : undefined,
+    onUndo: session.supportsHistory ? () => session.undo() : undefined,
   });
   usePageClicks(host, session, mode === "edit");
 
@@ -134,23 +127,24 @@ export function Chrome({
   }
 
   const editing = mode === "edit";
-  const busy = snapshot.saving || writing;
+  const busy = saving || writing;
   const toolbar = (
     <Toolbar
       busy={busy}
-      changed={changed}
+      canRevert={canRevert}
       corner={corner}
       editing={editing}
       inline={inline}
       onCorner={setCorner}
       onOpen={session.canOpen ? () => session.openInEditor() : undefined}
       onOutline={setOutline}
-      onRedo={session.canRedo ? () => session.redo() : undefined}
+      onRedo={session.supportsHistory ? () => session.redo() : undefined}
       onRevert={() => session.revert()}
       onToggle={() => setMode(toggled)}
-      onUndo={session.canUndo ? () => session.undo() : undefined}
+      onUndo={session.supportsHistory ? () => session.undo() : undefined}
       outline={outline}
       redoable={redoable}
+      undoable={undoable}
     />
   );
 
@@ -159,9 +153,9 @@ export function Chrome({
       <div className="page" ref={setPage}>
         {editing && (
           <BlockControls
+            canOpen={session.canOpen}
             host={host}
             inserts={slashItems(config, "")}
-            lineOf={session.canOpen ? session.lineOf : undefined}
             onDelete={(block) => session.removeBlock(block)}
             onInsert={(block, item) =>
               session.insertAfter(block, item.insert ?? item.apply)

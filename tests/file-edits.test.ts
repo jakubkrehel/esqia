@@ -51,7 +51,6 @@ const setup = ({
     body: () => body,
     file: "a.mdx",
     onFailed: (message) => failures.push(message),
-    onSaved: () => undefined,
     onSaving: () => undefined,
     page,
     range,

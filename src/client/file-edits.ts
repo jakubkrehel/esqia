@@ -1,3 +1,4 @@
+import type { Changes } from "../shared/history";
 import {
   type BlockRange,
   type Intent,
@@ -14,7 +15,6 @@ export interface RunOpening {
   body: () => string;
   file: string;
   onFailed: (message: string) => void;
-  onSaved: () => void;
   onSaving: (saving: boolean) => void;
   page: RunPage;
   range: BlockRange;
@@ -48,15 +48,18 @@ interface Written extends Step {
 
 const WRITTEN_LIMIT = 50;
 
-export const PAGE_BEHIND =
-  "The page is behind the file. Wait for it to refresh, then try again.";
-
 export class FileEdits {
   private readonly backend: Backend;
   private readonly sync: PageSync;
   private readonly written = new Map<string, Written[]>();
+  private readonly onChanges?: (changes: Changes) => void;
 
-  constructor(backend: Backend, sync: PageSync) {
+  constructor(
+    backend: Backend,
+    sync: PageSync,
+    onChanges?: (changes: Changes) => void
+  ) {
+    this.onChanges = onChanges;
     this.backend = backend;
     this.sync = sync;
   }
@@ -95,6 +98,7 @@ export class FileEdits {
 
   private readonly write: Write = async (file, hash, intent, group) => {
     const written = await this.backend.edit(file, hash, intent, group);
+    this.onChanges?.(written.changes);
     if (written.hash === hash) {
       return null;
     }

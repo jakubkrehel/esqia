@@ -157,7 +157,6 @@ export class RunSave implements RunEdits {
     this.current = intent.kind === "replace" ? intent.op.text : "";
     this.wrote = true;
     this.sync.applied({ file, ...written, run: { page: this.page, range } });
-    this.opening.onSaved();
   }
 }
 

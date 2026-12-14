@@ -1,6 +1,7 @@
+import { WRAPPER } from "../shared/wrapper";
 import {
   type Block,
-  fileBlocks,
+  blockAt,
   isHidden,
   pageWrappers,
   readBlock,
@@ -31,6 +32,11 @@ const TAG_HEIGHT = 24;
 const TAG_GAP = 8;
 
 export function hitTest(x: number, y: number): Block | null {
+  const target = document.elementFromPoint(x, y);
+  const direct = target && blockAt(target);
+  if (direct) {
+    return direct;
+  }
   let best: { block: Block; area: number } | null = null;
   for (const el of pageWrappers()) {
     const rect = blockRect(el);
@@ -55,11 +61,9 @@ export function hitTest(x: number, y: number): Block | null {
 
 export function dropTarget(
   block: Block,
-  y: number
+  y: number,
+  siblings: Block[]
 ): { line: Rect | null; target: Block | null } {
-  const siblings = fileBlocks(block.file).filter(
-    (b) => b.el.parentElement === block.el.parentElement
-  );
   const own = blockRect(block.el);
   const left = own?.left ?? 0;
   const width = own?.width ?? 0;
@@ -238,7 +242,7 @@ export function blockRect(el: HTMLElement): DOMRect | null {
   const range = document.createRange();
   range.selectNodeContents(el);
   const rect = range.getBoundingClientRect();
-  if (readBlock(el).type === "spacer") {
+  if (el.getAttribute(WRAPPER.type) === "spacer") {
     return spacerRect(el, rect);
   }
   return rect.width === 0 && rect.height === 0 ? null : rect;

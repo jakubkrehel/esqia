@@ -7,154 +7,155 @@ export interface FileStore {
 }
 
 export interface Changes {
+  canRevert: boolean;
   edits: number;
   files: string[];
   redoFiles: string[];
   redos: number;
 }
 
-interface HistoryEntry {
-  afterHash: string;
-  before: string;
-  group?: string;
-}
-
-interface RedoEntry {
-  after: string;
-  before: string;
+interface FileHistory {
+  baseline?: string;
+  hash: string;
+  redo: string[];
+  undo: { source: string; group?: string }[];
 }
 
 const HISTORY_LIMIT = 100;
 
 export class EditHistory {
   private readonly store: FileStore;
-  private readonly history = new Map<string, HistoryEntry[]>();
-  private readonly redos = new Map<string, RedoEntry[]>();
+  private readonly files = new Map<string, FileHistory>();
+  private pending = Promise.resolve();
 
   constructor(store: FileStore) {
     this.store = store;
   }
 
+  private enqueue<T>(action: () => Promise<T>): Promise<T> {
+    const result = this.pending.then(action);
+    this.pending = result.then(() => undefined).catch(() => undefined);
+    return result;
+  }
+
   source(file: string) {
-    return this.store.read(file);
+    return this.pending.then(() => this.store.read(file));
   }
 
-  async edit(
-    file: string,
-    hash: string,
-    intent: Intent,
-    group?: string
-  ): Promise<Outcome<{ ops: Op[] }>> {
-    const current = await this.store.read(file);
-    if (current.hash !== hash) {
-      return conflict("The file changed on disk.", current.hash);
-    }
-    const ops = intentOps(current.source, intent);
-    const result = applyOps(current.source, ops);
-    if (!result.ok) {
-      return conflict(result.reason, current.hash);
-    }
-    if (result.source === current.source) {
-      return { hash: current.hash, ok: true, ops };
-    }
-    const afterHash = await this.store.write(file, result.source);
-    this.record(file, { afterHash, before: current.source, group });
-    this.redos.delete(file);
-    return { hash: afterHash, ok: true, ops };
+  edit(file: string, hash: string, intent: Intent, group?: string) {
+    return this.enqueue<Outcome<{ ops: Op[]; changes: Changes }>>(async () => {
+      const current = await this.store.read(file);
+      if (current.hash !== hash) {
+        return conflict("The file changed on disk.", current.hash);
+      }
+      const ops = intentOps(current.source, intent);
+      const result = applyOps(current.source, ops);
+      if (!result.ok) {
+        return conflict(result.reason, current.hash);
+      }
+      if (result.source === current.source) {
+        return { hash, ok: true, ops, changes: this.changes() };
+      }
+      const after = await this.store.write(file, result.source);
+      let history = this.files.get(file);
+      if (history?.hash !== hash) {
+        history = { hash, undo: [], redo: [] };
+        this.files.set(file, history);
+      }
+      if (!group || history.undo.at(-1)?.group !== group) {
+        history.undo.push({ source: current.source, group });
+        if (history.undo.length > HISTORY_LIMIT) {
+          history.baseline ??= history.undo[0].source;
+          history.undo.shift();
+        }
+      }
+      history.hash = after;
+      history.redo.length = 0;
+      return { hash: after, ok: true, ops, changes: this.changes() };
+    });
   }
 
-  async undo(file: string): Promise<Outcome> {
-    const entries = this.history.get(file) ?? [];
-    const last = entries.at(-1);
-    if (!last) {
-      return { error: "Nothing to undo.", ok: false, reason: "nothing" };
-    }
-    const current = await this.store.read(file);
-    if (current.hash !== last.afterHash) {
-      entries.length = 0;
-      return conflict(
-        "The file changed in your editor since the last edit here."
-      );
-    }
-    entries.pop();
-    const hash = await this.store.write(file, last.before);
-    this.redos.set(file, [
-      ...(this.redos.get(file) ?? []),
-      { after: current.source, before: last.before },
-    ]);
-    return { hash, ok: true };
+  undo(file: string) {
+    return this.step(file, "undo");
   }
 
-  async redo(file: string): Promise<Outcome> {
-    const entries = this.redos.get(file) ?? [];
-    const last = entries.at(-1);
-    if (!last) {
-      return { error: "Nothing to redo.", ok: false, reason: "nothing" };
-    }
-    const current = await this.store.read(file);
-    if (current.source !== last.before) {
-      this.redos.delete(file);
-      return conflict(
-        "The file changed in your editor since the last undo here."
-      );
-    }
-    entries.pop();
-    const hash = await this.store.write(file, last.after);
-    this.record(file, { afterHash: hash, before: last.before });
-    return { hash, ok: true };
+  redo(file: string) {
+    return this.step(file, "redo");
+  }
+
+  private step(file: string, direction: "undo" | "redo") {
+    return this.enqueue<Outcome<{ changes: Changes }>>(async () => {
+      const history = this.files.get(file);
+      const undo = direction === "undo";
+      const target = undo ? history?.undo.at(-1)?.source : history?.redo.at(-1);
+      if (!history || target === undefined) {
+        return {
+          error: `Nothing to ${direction}.`,
+          ok: false,
+          reason: "nothing",
+        };
+      }
+      const current = await this.store.read(file);
+      if (current.hash !== history.hash) {
+        this.files.delete(file);
+        return conflict(
+          "The file changed in your editor since the last edit here."
+        );
+      }
+      const hash = await this.store.write(file, target);
+      history.hash = hash;
+      if (undo) {
+        history.undo.pop();
+        history.redo.push(current.source);
+      } else {
+        history.redo.pop();
+        history.undo.push({ source: current.source });
+      }
+      return { hash, ok: true, changes: this.changes() };
+    });
   }
 
   changes(): Changes {
-    const touched = [...this.history].filter(
-      ([, entries]) => entries.length > 0
-    );
-    return {
-      edits: touched.reduce((sum, [, entries]) => sum + entries.length, 0),
-      files: touched.map(([file]) => file),
-      redoFiles: [...this.redos]
-        .filter(([, entries]) => entries.length > 0)
-        .map(([file]) => file),
-      redos: [...this.redos.values()].reduce(
-        (sum, entries) => sum + entries.length,
-        0
-      ),
+    const changes: Changes = {
+      canRevert: false,
+      edits: 0,
+      files: [],
+      redoFiles: [],
+      redos: 0,
     };
-  }
-
-  async revertAll(): Promise<{ reverted: string[]; skipped: string[] }> {
-    const reverted: string[] = [];
-    const skipped: string[] = [];
-    this.redos.clear();
-    for (const [file, entries] of this.history) {
-      const first = entries[0];
-      const last = entries.at(-1);
-      entries.length = 0;
-      if (!(first && last)) {
-        continue;
+    for (const [file, { undo, redo, baseline }] of this.files) {
+      changes.canRevert ||= undo.length > 0 || baseline !== undefined;
+      if (undo.length) {
+        changes.files.push(file);
+        changes.edits += undo.length;
       }
-      const current = await this.store.read(file);
-      if (current.hash === last.afterHash) {
-        await this.store.write(file, first.before);
-        reverted.push(file);
-      } else {
-        skipped.push(file);
+      if (redo.length) {
+        changes.redoFiles.push(file);
+        changes.redos += redo.length;
       }
     }
-    return { reverted, skipped };
+    return changes;
   }
 
-  private record(file: string, entry: HistoryEntry) {
-    const entries = this.history.get(file) ?? [];
-    const last = entries.at(-1);
-    if (last && entry.group && last.group === entry.group) {
-      last.afterHash = entry.afterHash;
-    } else {
-      entries.push(entry);
-      if (entries.length > HISTORY_LIMIT) {
-        entries.shift();
+  revertAll() {
+    return this.enqueue(async () => {
+      const reverted: string[] = [];
+      const skipped: string[] = [];
+      for (const [file, history] of this.files) {
+        const original = history.baseline ?? history.undo[0]?.source;
+        if (original !== undefined) {
+          const current = await this.store.read(file);
+          if (current.hash === history.hash) {
+            await this.store.write(file, original);
+            reverted.push(file);
+          } else {
+            skipped.push(file);
+          }
+        }
+        this.files.delete(file);
       }
-    }
-    this.history.set(file, entries);
+      return { reverted, skipped };
+    });
   }
 }
 

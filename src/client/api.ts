@@ -9,6 +9,11 @@ export function errorText(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
 
+interface MutationResult {
+  changes: Changes;
+  hash: string;
+}
+
 export interface Backend {
   changes: () => Promise<Changes>;
   config: () => Promise<ClientConfig>;
@@ -17,12 +22,12 @@ export interface Backend {
     hash: string,
     intent: Intent,
     group?: string
-  ) => Promise<{ hash: string; ops: Op[] }>;
+  ) => Promise<MutationResult & { ops: Op[] }>;
   open?: (file: string, line: number) => Promise<void>;
-  redo: (file: string) => Promise<{ hash: string }>;
+  redo: (file: string) => Promise<MutationResult>;
   revert: () => Promise<{ reverted: string[]; skipped: string[] }>;
   source: (file: string) => Promise<{ source: string; hash: string }>;
-  undo: (file: string) => Promise<{ hash: string }>;
+  undo: (file: string) => Promise<MutationResult>;
 }
 
 const url = process.env.NEXT_PUBLIC_ESQIA_URL;
@@ -57,7 +62,7 @@ export function sidecarBackend(address: string, token: string): Backend {
     changes: () => request<Changes>("/changes"),
     config: () => request<ClientConfig>("/config"),
     edit: (file, hash, intent, group) =>
-      request<{ hash: string; ops: Op[] }>(
+      request<MutationResult & { ops: Op[] }>(
         "/edit",
         post({ file, group, hash, intent })
       ),
@@ -72,7 +77,7 @@ export function sidecarBackend(address: string, token: string): Backend {
         throw new Error(`Couldn't open ${file} in your editor.`);
       }
     },
-    redo: (file) => request<{ hash: string }>("/redo", post({ file })),
+    redo: (file) => request<MutationResult>("/redo", post({ file })),
     revert: () =>
       request<{ reverted: string[]; skipped: string[] }>("/revert", {
         method: "POST",
@@ -81,7 +86,7 @@ export function sidecarBackend(address: string, token: string): Backend {
       request<{ source: string; hash: string }>(
         `/source?file=${encodeURIComponent(file)}`
       ),
-    undo: (file) => request<{ hash: string }>("/undo", post({ file })),
+    undo: (file) => request<MutationResult>("/undo", post({ file })),
   };
 }
 

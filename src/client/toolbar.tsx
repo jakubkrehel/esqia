@@ -25,7 +25,7 @@ export const OUTLINE_COLORS = [
 const REVERTED_FOR = 1200;
 export function Toolbar({
   busy,
-  changed,
+  canRevert,
   corner,
   editing,
   inline,
@@ -38,9 +38,10 @@ export function Toolbar({
   onToggle,
   onUndo,
   redoable,
+  undoable,
 }: {
   busy: boolean;
-  changed: number;
+  canRevert: boolean;
   corner: Corner;
   editing: boolean;
   inline: boolean;
@@ -52,7 +53,8 @@ export function Toolbar({
   onRevert: () => Promise<boolean>;
   onToggle: () => void;
   onUndo?: () => void;
-  redoable: number;
+  redoable: boolean;
+  undoable: boolean;
 }) {
   const [confirming, setConfirming] = useState(false);
   const [bar, setBar] = useState<HTMLDivElement | null>(null);
@@ -62,7 +64,6 @@ export function Toolbar({
   if (confirming && !editing) {
     setConfirming(false);
   }
-  const nothingChanged = changed === 0;
   const above = corner.startsWith("bottom");
   const [tips] = useState(createTips);
   const side = above ? "top" : "bottom";
@@ -99,13 +100,13 @@ export function Toolbar({
             <span className="sep" />
             {onUndo && (
               <Tooltip.Trigger
-                aria-disabled={nothingChanged}
+                aria-disabled={!undoable}
                 aria-keyshortcuts="Meta+Z Control+Z"
                 aria-label="Undo"
                 className="action"
-                disabled={nothingChanged}
+                disabled={!undoable}
                 handle={tips}
-                onClick={() => nothingChanged || onUndo()}
+                onClick={() => !undoable || onUndo()}
                 payload={UNDO_TIP}
               >
                 <UndoIcon />
@@ -113,27 +114,27 @@ export function Toolbar({
             )}
             {onRedo && (
               <Tooltip.Trigger
-                aria-disabled={redoable === 0}
+                aria-disabled={!redoable}
                 aria-keyshortcuts="Meta+Shift+Z Control+Shift+Z"
                 aria-label="Redo"
                 className="action"
-                disabled={redoable === 0}
+                disabled={!redoable}
                 handle={tips}
-                onClick={() => redoable === 0 || onRedo()}
+                onClick={() => !redoable || onRedo()}
                 payload={REDO_TIP}
               >
                 <RedoIcon />
               </Tooltip.Trigger>
             )}
             <Popover.Root
-              onOpenChange={(open) => setConfirming(open && !nothingChanged)}
+              onOpenChange={(open) => setConfirming(open && canRevert)}
               open={confirming}
             >
               <Tooltip.Trigger
-                aria-disabled={nothingChanged}
+                aria-disabled={!canRevert}
                 aria-label="Revert all"
                 className="action"
-                disabled={nothingChanged}
+                disabled={!canRevert}
                 handle={tips}
                 payload="Revert all"
                 render={<Popover.Trigger />}
@@ -143,7 +144,7 @@ export function Toolbar({
               <Popover.Portal container={bar}>
                 <Popover.Positioner align="start" side={side} sideOffset={12}>
                   <Popover.Popup className="confirm">
-                    <RevertConfirm changed={changed} onRevert={onRevert} />
+                    <RevertConfirm canRevert={canRevert} onRevert={onRevert} />
                   </Popover.Popup>
                 </Popover.Positioner>
               </Popover.Portal>
@@ -177,35 +178,32 @@ export function Toolbar({
 }
 
 function RevertConfirm({
-  changed,
+  canRevert,
   onRevert,
 }: {
-  changed: number;
+  canRevert: boolean;
   onRevert: () => Promise<boolean>;
 }) {
-  const [reverting, setReverting] = useState(false);
-  const [reverted, setReverted] = useState(false);
+  const [status, setStatus] = useState<"idle" | "reverting" | "reverted">(
+    "idle"
+  );
+  const reverted = status === "reverted";
 
   useEffect(() => {
     if (!reverted) {
       return;
     }
-    const timer = setTimeout(() => setReverted(false), REVERTED_FOR);
+    const timer = setTimeout(() => setStatus("idle"), REVERTED_FOR);
     return () => clearTimeout(timer);
   }, [reverted]);
 
   return (
     <button
       data-reverted={reverted ? "" : undefined}
-      disabled={changed === 0 && !reverting && !reverted}
+      disabled={!canRevert || status !== "idle"}
       onClick={async () => {
-        if (reverting || reverted) {
-          return;
-        }
-        setReverting(true);
-        const done = await onRevert();
-        setReverting(false);
-        setReverted(done);
+        setStatus("reverting");
+        setStatus((await onRevert()) ? "reverted" : "idle");
       }}
       type="button"
     >
@@ -217,7 +215,7 @@ function RevertConfirm({
           <CheckIcon />
         </span>
       </span>
-      Revert all
+      {status === "reverting" ? "Reverting…" : "Revert all"}
     </button>
   );
 }
