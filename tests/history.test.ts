@@ -147,6 +147,23 @@ describe("history boundaries", () => {
     }
   );
 
+  it("orders interleaved undo and redo steps by their latest action", async () => {
+    const { history } = setup("A");
+    const b = "b.mdx";
+    await history.edit(file, "initial", change("A", "B"));
+    await history.edit(b, "initial", change("A", "B"));
+    const { hash } = await history.source(file);
+    await history.edit(file, hash, change("B", "C"));
+    expect(history.changes().files).toEqual([b, file]);
+    await history.undo(file);
+    expect(history.changes().files).toEqual([file, b]);
+    await history.undo(b);
+    await history.undo(file);
+    expect(history.changes().redoFiles).toEqual([b, file]);
+    await history.redo(file);
+    expect(history.changes().redoFiles).toEqual([file, b]);
+  });
+
   it("retains the original source beyond the undo limit", async () => {
     const { history, read, replace } = setup();
     for (let i = 0; i < 101; i++) {

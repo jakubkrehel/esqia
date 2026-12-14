@@ -52,12 +52,12 @@ export class FileEdits {
   private readonly backend: Backend;
   private readonly sync: PageSync;
   private readonly written = new Map<string, Written[]>();
-  private readonly onChanges?: (changes: Changes) => void;
+  private readonly onChanges?: (changes?: Changes) => void;
 
   constructor(
     backend: Backend,
     sync: PageSync,
-    onChanges?: (changes: Changes) => void
+    onChanges?: (changes?: Changes) => void
   ) {
     this.onChanges = onChanges;
     this.backend = backend;

@@ -9,13 +9,15 @@ export function errorText(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
 
+export type HistoryState = Omit<Changes, "canRevert"> & { canRevert?: boolean };
+
 interface MutationResult {
-  changes: Changes;
+  changes?: Changes;
   hash: string;
 }
 
 export interface Backend {
-  changes: () => Promise<Changes>;
+  changes: () => Promise<HistoryState>;
   config: () => Promise<ClientConfig>;
   edit: (
     file: string,
@@ -59,7 +61,7 @@ export function sidecarBackend(address: string, token: string): Backend {
   }
 
   return {
-    changes: () => request<Changes>("/changes"),
+    changes: () => request<HistoryState>("/changes"),
     config: () => request<ClientConfig>("/config"),
     edit: (file, hash, intent, group) =>
       request<MutationResult & { ops: Op[] }>(

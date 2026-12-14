@@ -109,6 +109,8 @@ export function Chrome({
     };
   }, [outline, host]);
 
+  const onUndo = session.supportsHistory ? () => session.undo() : undefined;
+  const onRedo = session.supportsHistory ? () => session.redo() : undefined;
   useShortcuts({
     editing: mode === "edit",
     hasRun: () => session.getSnapshot().run !== null,
@@ -116,9 +118,9 @@ export function Chrome({
       void session.close();
     },
     onLeave: () => setMode("read"),
-    onRedo: session.supportsHistory ? () => session.redo() : undefined,
+    onRedo,
     onToggle: () => setMode(toggled),
-    onUndo: session.supportsHistory ? () => session.undo() : undefined,
+    onUndo,
   });
   usePageClicks(host, session, mode === "edit");
 
@@ -138,10 +140,10 @@ export function Chrome({
       onCorner={setCorner}
       onOpen={session.canOpen ? () => session.openInEditor() : undefined}
       onOutline={setOutline}
-      onRedo={session.supportsHistory ? () => session.redo() : undefined}
+      onRedo={onRedo}
       onRevert={() => session.revert()}
       onToggle={() => setMode(toggled)}
-      onUndo={session.supportsHistory ? () => session.undo() : undefined}
+      onUndo={onUndo}
       outline={outline}
       redoable={redoable}
       undoable={undoable}

@@ -1,13 +1,13 @@
 import { Editor, getSchema } from "@tiptap/core";
 import { NodeSelection, Selection } from "@tiptap/pm/state";
-import type { Root } from "mdast";
 import type { ClientConfig } from "../shared/config";
 import { detectStyle } from "../shared/markdown";
-import type { BlockRange, Path } from "../shared/ops";
+import type { BlockRange } from "../shared/ops";
 import type { Block } from "./blocks";
-import { type Caret, placeCaret } from "./caret";
+import { placeCaret } from "./caret";
 import { createExtensions } from "./editor";
 import type { Closing, FileEdits, RunEdits } from "./file-edits";
+import type { Opening } from "./opening";
 import type { PageSync } from "./page";
 import { parseRun } from "./parse-run";
 import { serializeRun } from "./serialize-run";
@@ -27,22 +27,14 @@ export interface Placement {
   range: BlockRange;
 }
 
-export interface RunOptions {
-  caret?: Caret;
+export interface RunOptions extends Opening {
   config: ClientConfig;
   edits: FileEdits;
-  file: string;
-  hash: string;
   onClose: () => void;
   onError: (message: string) => void;
   onFocus: (run: Run) => void;
   onLeave: (direction: -1 | 1, x: number) => boolean;
-  path: Path;
-  placement: Placement;
-  range: BlockRange;
-  source: string;
   sync: PageSync;
-  tree: Root;
 }
 
 let opened = 0;

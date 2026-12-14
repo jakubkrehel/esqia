@@ -1,8 +1,7 @@
 import type { Editor } from "@tiptap/core";
 import type { ClientConfig } from "../shared/config";
-import type { Changes } from "../shared/history";
 import type { Intent } from "../shared/ops";
-import { type Backend, errorText } from "./api";
+import { type Backend, errorText, type HistoryState } from "./api";
 import {
   type Block,
   editableBeside,
@@ -103,12 +102,16 @@ export class Session extends Store<SessionSnapshot> {
     this.refreshChanges();
   }
 
-  private readonly receiveChanges = (changes: Changes) => {
+  private readonly receiveChanges = (changes?: HistoryState) => {
+    if (!changes) {
+      this.refreshChanges();
+      return;
+    }
     this.changesRequest++;
     this.undoFiles = changes.files;
     this.redoFiles = changes.redoFiles;
-    const { canRevert } = changes;
     const undoable = changes.edits > 0;
+    const canRevert = changes.canRevert ?? undoable;
     const redoable = changes.redos > 0;
     if (
       this.snapshot.canRevert !== canRevert ||
@@ -218,14 +221,10 @@ export class Session extends Store<SessionSnapshot> {
         this.fail(PAGE_BEHIND);
         return;
       }
-      const { caret, file, hash, path, placement, range, source, tree } =
-        located.opening;
       const next = new Run({
-        caret,
+        ...located.opening,
         config,
         edits: this.edits,
-        file,
-        hash,
         onClose: () => {
           if (next.editor.isDestroyed) {
             this.runs.delete(next);
@@ -241,15 +240,10 @@ export class Session extends Store<SessionSnapshot> {
           }
         },
         onLeave: (direction, x) => this.leave(next, direction, x),
-        path,
-        placement,
-        range,
-        source,
-        tree,
         sync: this.sync,
       });
       this.runs.add(next);
-      this.lastFile = file;
+      this.lastFile = next.file;
       this.update({ run: next });
       return next;
     } catch (error) {
@@ -355,11 +349,7 @@ export class Session extends Store<SessionSnapshot> {
     }
     try {
       await this.sequence.write(async () => {
-        const stepped = pending();
-        const file =
-          this.lastFile && stepped.includes(this.lastFile)
-            ? this.lastFile
-            : (stepped.at(-1) ?? this.lastFile ?? firstFile());
+        const file = pending().at(-1) ?? this.lastFile ?? firstFile();
         if (file) {
           const { changes } = await apply(file);
           this.receiveChanges(changes);

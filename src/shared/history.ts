@@ -14,11 +14,17 @@ export interface Changes {
   redos: number;
 }
 
+interface Snapshot {
+  group?: string;
+  order: number;
+  source: string;
+}
+
 interface FileHistory {
   baseline?: string;
   hash: string;
-  redo: string[];
-  undo: { source: string; group?: string }[];
+  redo: Snapshot[];
+  undo: Snapshot[];
 }
 
 const HISTORY_LIMIT = 100;
@@ -26,6 +32,7 @@ const HISTORY_LIMIT = 100;
 export class EditHistory {
   private readonly store: FileStore;
   private readonly files = new Map<string, FileHistory>();
+  private order = 0;
   private pending = Promise.resolve();
 
   constructor(store: FileStore) {
@@ -62,8 +69,12 @@ export class EditHistory {
         history = { hash, undo: [], redo: [] };
         this.files.set(file, history);
       }
-      if (!group || history.undo.at(-1)?.group !== group) {
-        history.undo.push({ source: current.source, group });
+      const last = history.undo.at(-1);
+      const order = ++this.order;
+      if (group && last?.group === group) {
+        last.order = order;
+      } else {
+        history.undo.push({ source: current.source, group, order });
         if (history.undo.length > HISTORY_LIMIT) {
           history.baseline ??= history.undo[0].source;
           history.undo.shift();
@@ -87,7 +98,7 @@ export class EditHistory {
     return this.enqueue<Outcome<{ changes: Changes }>>(async () => {
       const history = this.files.get(file);
       const undo = direction === "undo";
-      const target = undo ? history?.undo.at(-1)?.source : history?.redo.at(-1);
+      const target = history?.[direction].at(-1);
       if (!history || target === undefined) {
         return {
           error: `Nothing to ${direction}.`,
@@ -102,39 +113,43 @@ export class EditHistory {
           "The file changed in your editor since the last edit here."
         );
       }
-      const hash = await this.store.write(file, target);
+      const hash = await this.store.write(file, target.source);
       history.hash = hash;
-      if (undo) {
-        history.undo.pop();
-        history.redo.push(current.source);
-      } else {
-        history.redo.pop();
-        history.undo.push({ source: current.source });
-      }
+      history[direction].pop();
+      history[undo ? "redo" : "undo"].push({
+        source: current.source,
+        order: ++this.order,
+      });
       return { hash, ok: true, changes: this.changes() };
     });
   }
 
   changes(): Changes {
-    const changes: Changes = {
-      canRevert: false,
-      edits: 0,
-      files: [],
-      redoFiles: [],
-      redos: 0,
-    };
-    for (const [file, { undo, redo, baseline }] of this.files) {
-      changes.canRevert ||= undo.length > 0 || baseline !== undefined;
-      if (undo.length) {
-        changes.files.push(file);
-        changes.edits += undo.length;
+    const undo: [string, number][] = [];
+    const redo: [string, number][] = [];
+    let edits = 0;
+    let redos = 0;
+    let canRevert = false;
+    for (const [file, history] of this.files) {
+      const edit = history.undo.at(-1);
+      const undone = history.redo.at(-1);
+      if (edit) {
+        undo.push([file, edit.order]);
+        edits += history.undo.length;
       }
-      if (redo.length) {
-        changes.redoFiles.push(file);
-        changes.redos += redo.length;
+      if (undone) {
+        redo.push([file, undone.order]);
+        redos += history.redo.length;
       }
+      canRevert ||= edit !== undefined || history.baseline !== undefined;
     }
-    return changes;
+    return {
+      canRevert,
+      edits,
+      redos,
+      files: byOrder(undo),
+      redoFiles: byOrder(redo),
+    };
   }
 
   revertAll() {
@@ -157,6 +172,10 @@ export class EditHistory {
       return { reverted, skipped };
     });
   }
+}
+
+function byOrder(files: [string, number][]) {
+  return files.sort((a, b) => a[1] - b[1]).map(([file]) => file);
 }
 
 function conflict(error: string, hash?: string): Failure {

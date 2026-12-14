@@ -1,10 +1,15 @@
 import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import fs from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, test } from "vitest";
 import { type Backend, ConflictError, sidecarBackend } from "../src/client/api";
 import { memoryBackend } from "../src/client/memory-backend";
-import { sidecarAddress, startSidecar } from "../src/server/server";
+import {
+  sidecarAddress,
+  startSidecar,
+  writeAtomic,
+} from "../src/server/server";
 import { clientConfig } from "../src/shared/config";
 import { memoryStore } from "../src/shared/history";
 import type { Intent } from "../src/shared/ops";
@@ -173,3 +178,18 @@ describe.skipIf(process.getuid?.() === 0 || process.platform === "win32")(
     );
   }
 );
+
+test("keeps the original and allows retry after a partial write", async () => {
+  const root = mkdtempSync(path.join(tmpdir(), "esqia-partial-"));
+  const target = path.join(root, "test.mdx");
+  writeFileSync(target, text);
+  function* interrupted() {
+    yield "partial";
+    throw new Error("disk full");
+  }
+  await expect(writeAtomic(target, interrupted())).rejects.toThrow("disk full");
+  expect(readFileSync(target, "utf8")).toBe(text);
+  await expect(fs.readdir(root)).resolves.toEqual(["test.mdx"]);
+  await writeAtomic(target, "retry");
+  expect(readFileSync(target, "utf8")).toBe("retry");
+});

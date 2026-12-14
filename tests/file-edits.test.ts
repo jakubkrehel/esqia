@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, test, vi } from "vitest";
 import { FileEdits } from "../src/client/file-edits";
 import { memoryBackend } from "../src/client/memory-backend";
 import type {
@@ -7,6 +7,7 @@ import type {
   PageSync,
   RunPage,
 } from "../src/client/page";
+import { Session } from "../src/client/session";
 import { clientConfig } from "../src/shared/config";
 import { memoryStore } from "../src/shared/history";
 import type { BlockRange } from "../src/shared/ops";
@@ -60,6 +61,7 @@ const setup = ({
   return {
     applied,
     backend,
+    sync,
     close: () => run.close().closed,
     closed,
     edits,
@@ -249,4 +251,48 @@ describe("a path after the file went back to an earlier version", () => {
     expect(path?.along(second)).toHaveLength(2);
     expect(path?.map(second)).toEqual(second);
   });
+});
+
+test("redoes the most recent undo across files after reload", async () => {
+  const { backend, sync } = setup();
+  const change = {
+    kind: "replace" as const,
+    op: { start: 9, end: 15, expected: "First.", text: "Edited." },
+  };
+  await backend.edit("a.mdx", "initial", change);
+  await backend.edit("b.mdx", "initial", change);
+  const session = new Session({ backend, sync });
+  session.load();
+  await vi.waitFor(() => expect(session.getSnapshot().undoable).toBe(true));
+  await session.undo();
+  await session.undo();
+  const resumed = new Session({ backend, sync });
+  resumed.load();
+  await vi.waitFor(() => expect(resumed.getSnapshot().redoable).toBe(true));
+  await resumed.redo();
+  expect((await backend.source("a.mdx")).source).toContain("Edited.");
+  expect((await backend.source("b.mdx")).source).toBe(source);
+});
+
+test("refreshes history when a running sidecar omits mutation changes", async () => {
+  const { backend, sync } = setup();
+  const { undo, redo, changes } = backend;
+  backend.undo = async (file) => ({ hash: (await undo(file)).hash });
+  backend.redo = async (file) => ({ hash: (await redo(file)).hash });
+  backend.changes = async () => {
+    const { canRevert, ...legacy } = await changes();
+    return legacy;
+  };
+  await backend.edit("a.mdx", "initial", {
+    kind: "replace",
+    op: { start: 9, end: 15, expected: "First.", text: "Edited." },
+  });
+  const session = new Session({ backend, sync });
+  session.load();
+  await vi.waitFor(() => expect(session.getSnapshot().canRevert).toBe(true));
+  await session.undo();
+  await vi.waitFor(() => expect(session.getSnapshot().redoable).toBe(true));
+  await session.redo();
+  await vi.waitFor(() => expect(session.getSnapshot().undoable).toBe(true));
+  expect(session.getSnapshot().notice).toBeNull();
 });
