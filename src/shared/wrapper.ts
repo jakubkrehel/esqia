@@ -4,6 +4,7 @@ import { type BlockType, blockType, parseMdx } from "./markdown";
 export const WRAPPER = {
   end: "data-esqia-end",
   file: "data-esqia-file",
+  line: "data-esqia-line",
   removed: "data-esqia-removed",
   start: "data-esqia-start",
   type: "data-esqia-type",
@@ -47,9 +48,10 @@ export function blockFields(
 export function sourceBlocks(
   source: string,
   file: string,
-  version: string
+  version: string,
+  tree = parseMdx(source)
 ): WrapperFields[] {
-  return parseMdx(source).children.flatMap(
+  return tree.children.flatMap(
     (node) => blockFields(node, file, version) ?? []
   );
 }

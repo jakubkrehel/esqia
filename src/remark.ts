@@ -3,7 +3,12 @@ import type { Code, List, Root, RootContent } from "mdast";
 import type { MdxJsxAttribute, MdxJsxFlowElement } from "mdast-util-mdx-jsx";
 import type { VFile } from "vfile";
 import { hashSource } from "./shared/hash";
-import { blockFields, SAMPLES, wrapperAttributes } from "./shared/wrapper";
+import {
+  blockFields,
+  SAMPLES,
+  WRAPPER,
+  wrapperAttributes,
+} from "./shared/wrapper";
 
 export { hashSource } from "./shared/hash";
 
@@ -101,6 +106,7 @@ export default function remarkEsqia() {
           ...wrapperAttributes(fields).map(([name, value]) =>
             attribute(name, value)
           ),
+          attribute(WRAPPER.line, String(node.position?.start.line ?? 1)),
           displayContents,
         ],
         children: [node as MdxJsxFlowElement["children"][number]],

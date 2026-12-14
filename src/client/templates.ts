@@ -1,5 +1,4 @@
-import type { PhrasingContent } from "mdast";
-import { parseMdx } from "../shared/markdown";
+import type { Root } from "mdast";
 import type { Path } from "../shared/ops";
 import { SAMPLES } from "../shared/wrapper";
 import { type Block, pageWrappers, readBlock } from "./blocks";
@@ -34,16 +33,34 @@ const INLINE_TAGS = new Set([
   "MARK",
 ]);
 
+function bestSample(
+  elements: HTMLElement[],
+  score: (el: HTMLElement) => number
+) {
+  let best: HTMLElement | undefined;
+  let highest = -1;
+  for (const el of elements) {
+    const value = score(el);
+    if (value > highest) {
+      best = el;
+      highest = value;
+    }
+  }
+  return best;
+}
+
 export function sampleTemplates(
   file: string,
   source: string,
-  path: Path
+  path: Path,
+  tree: Root
 ): Templates {
   const blocks = pageWrappers().map(readBlock);
   const components = renderedComponents(
     blocks.filter((block) => block.file === file && block.type === "paragraph"),
     source,
-    path
+    path,
+    tree
   );
   const ofType = (type: string) =>
     blocks.filter((block) => block.type === type).map((block) => block.el);
@@ -51,7 +68,7 @@ export function sampleTemplates(
   const paragraphs = ofType("paragraph")
     .map((wrapper) => wrapper.firstElementChild)
     .filter((el): el is HTMLElement => el instanceof HTMLElement);
-  const paragraph = paragraphs.sort((a, b) => directText(b) - directText(a))[0];
+  const paragraph = bestSample(paragraphs, directText);
 
   const headings = new Map<string, HTMLElement>();
   for (const wrapper of ofType("heading")) {
@@ -65,10 +82,10 @@ export function sampleTemplates(
     ...ofType("list").map((wrapper) => wrapper.firstElementChild),
     ...document.querySelectorAll(`[${SAMPLES}] > ul, [${SAMPLES}] > ol`),
   ].filter((el): el is HTMLElement => el instanceof HTMLElement);
-  const item = lists
+  const items = lists
     .flatMap((list) => [...list.children])
-    .filter((el): el is HTMLElement => el instanceof HTMLLIElement)
-    .sort((a, b) => b.textContent.length - a.textContent.length)[0];
+    .filter((el): el is HTMLElement => el instanceof HTMLLIElement);
+  const item = bestSample(items, (el) => el.textContent.length);
 
   const codeFigure = (ofType("code")[0]?.firstElementChild ??
     document.querySelector(`[${SAMPLES}] > :not(ul, ol)`) ??
@@ -172,24 +189,26 @@ export function matchLayout(editor: HTMLElement, root: HTMLElement) {
 function renderedComponents(
   paragraphs: Block[],
   source: string,
-  path: Path
+  path: Path,
+  tree: Root
 ): { elements: Map<string, HTMLElement>; marks: Map<string, HTMLElement> } {
   const elements = new Map<string, HTMLElement>();
   const marks = new Map<string, HTMLElement>();
+  const nodes = new Map(
+    tree.children.map((node) => [node.position?.start.offset, node])
+  );
   for (const block of paragraphs) {
     const rendered = block.el.firstElementChild;
     const written = path.map(block);
-    const text = written ? source.slice(written.start, written.end) : "";
-    if (!(rendered && text.includes("<"))) {
+    const node = written && nodes.get(written.start);
+    if (
+      !rendered ||
+      node?.type !== "paragraph" ||
+      node.position?.end.offset !== written?.end
+    ) {
       continue;
     }
-    const [node, ...rest] = parseMdx(text).children;
-    if (node?.type !== "paragraph" || rest.length > 0) {
-      continue;
-    }
-    const inline = node.children.filter(
-      (child: PhrasingContent) => child.type !== "text"
-    );
+    const inline = node.children.filter((child) => child.type !== "text");
     const children = [...rendered.children];
     if (inline.length !== children.length) {
       continue;
@@ -204,9 +223,9 @@ function renderedComponents(
       const open = child.position?.start.offset;
       const first = child.children[0]?.position?.start.offset;
       if (first === undefined) {
-        elements.set(sliceOf(child, text), element);
+        elements.set(sliceOf(child, source), element);
       } else if (open !== undefined) {
-        marks.set(text.slice(open, first), element);
+        marks.set(source.slice(open, first), element);
       }
     });
   }

@@ -23,37 +23,51 @@ export default function CopyButton({
   size: keyof typeof sizes;
   text: string;
 }) {
-  const [copied, setCopied] = useState(false);
+  const [result, setResult] = useState<"Copied" | "Copy failed" | null>(null);
+  const copied = result === "Copied";
 
   useEffect(() => {
-    if (!copied) {
+    if (!result) {
       return;
     }
-    const timer = setTimeout(() => setCopied(false), duration);
+    const timer = setTimeout(() => setResult(null), duration);
     return () => clearTimeout(timer);
-  }, [copied, duration]);
+  }, [result, duration]);
 
   return (
     <button
-      aria-label={copied ? "Copied" : label}
+      aria-label={result ?? label}
       className={cn(
         "interactive pressable group grid shrink-0 cursor-pointer place-items-center hover-hover:hover:bg-gray-300",
         sizes[size].button,
         className
       )}
-      onClick={() =>
-        navigator.clipboard
-          .writeText(text)
-          .then(() => setCopied(true))
-          .catch(() => undefined)
-      }
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(text);
+          setResult("Copied");
+        } catch {
+          setResult("Copy failed");
+        }
+      }}
       type="button"
     >
+      <span className="sr-only" role="status">
+        {result}
+      </span>
+      {result === "Copy failed" && (
+        <span
+          aria-hidden="true"
+          className="col-start-1 row-start-1 text-red-600"
+        >
+          !
+        </span>
+      )}
       <IconSquareBehindSquare1
         className={cn(
           "col-start-1 row-start-1 text-gray-1000 transition-[opacity,scale,filter,color] duration-300 ease-standard group-hover:text-gray-1200",
           sizes[size].icon,
-          copied && "scale-25 opacity-0 blur-xs"
+          result && "scale-25 opacity-0 blur-xs"
         )}
         mode="raw"
       />

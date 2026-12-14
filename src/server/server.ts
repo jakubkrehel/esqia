@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { readFile, writeFile } from "node:fs/promises";
+import fs from "node:fs/promises";
 import {
   createServer,
   type IncomingMessage,
@@ -106,14 +106,40 @@ interface Context {
   token: string;
 }
 
+export async function writeAtomic(
+  file: string,
+  source: string | Iterable<string>
+) {
+  const target = await fs.realpath(file);
+  await fs.access(target, fs.constants.W_OK);
+  const { mode } = await fs.stat(target);
+  const temp = path.join(
+    path.dirname(target),
+    `.esqia-${randomBytes(12).toString("hex")}.tmp`
+  );
+  const output = await fs.open(temp, "wx", 0o600);
+  try {
+    try {
+      await output.writeFile(source);
+      await output.chmod(mode % 0o1000);
+    } finally {
+      await output.close();
+    }
+    await fs.rename(temp, target);
+  } catch (error) {
+    await fs.rm(temp, { force: true });
+    throw error;
+  }
+}
+
 function fileStore(root: string): FileStore {
   return {
     read: async (file) => {
-      const source = await readFile(path.join(root, file), "utf8");
+      const source = await fs.readFile(path.join(root, file), "utf8");
       return { hash: hashSource(source), source };
     },
     write: async (file, source) => {
-      await writeFile(path.join(root, file), source);
+      await writeAtomic(path.join(root, file), source);
       return hashSource(source);
     },
   };

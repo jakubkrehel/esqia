@@ -1,10 +1,15 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import fs from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, test } from "vitest";
 import { type Backend, ConflictError, sidecarBackend } from "../src/client/api";
 import { memoryBackend } from "../src/client/memory-backend";
-import { sidecarAddress, startSidecar } from "../src/server/server";
+import {
+  sidecarAddress,
+  startSidecar,
+  writeAtomic,
+} from "../src/server/server";
 import { clientConfig } from "../src/shared/config";
 import { memoryStore } from "../src/shared/history";
 import type { Intent } from "../src/shared/ops";
@@ -75,6 +80,7 @@ describe.each(adapters)("the $name backend", ({ make }) => {
       replace("First.", "Second.")
     );
     expect(written.hash).not.toBe(read.hash);
+    await expect(backend.changes()).resolves.toEqual(written.changes);
     await expect(backend.source(file)).resolves.toEqual({
       hash: written.hash,
       source: "# Hello\n\nSecond.\n",
@@ -137,4 +143,53 @@ describe.each(adapters)("the $name backend", ({ make }) => {
       files: [],
     });
   });
+});
+
+describe.skipIf(process.getuid?.() === 0 || process.platform === "win32")(
+  "failed disk writes",
+  () => {
+    it.each([
+      { action: "undo", expected: text },
+      { action: "redo", expected: "# Hello\n\nSecond.\n" },
+      { action: "revert", expected: text },
+    ] as const)(
+      "retains history after a failed $action",
+      async ({ action, expected }) => {
+        const root = mkdtempSync(path.join(tmpdir(), "esqia-retry-"));
+        await startSidecar(root, {});
+        const { url, token } = sidecarAddress(root);
+        const backend = sidecarBackend(url, token);
+        const file = "test.mdx";
+        const target = path.join(root, file);
+        writeFileSync(target, text);
+        const { hash } = await backend.source(file);
+        await backend.edit(file, hash, replace("First.", "Second."));
+        if (action === "redo") {
+          await backend.undo(file);
+        }
+        const before = await backend.changes();
+        chmodSync(target, 0o444);
+        await expect(backend[action](file)).rejects.toThrow(/EACCES|EPERM/);
+        await expect(backend.changes()).resolves.toEqual(before);
+        chmodSync(target, 0o644);
+        await backend[action](file);
+        expect(readFileSync(target, "utf8")).toBe(expected);
+      }
+    );
+  }
+);
+
+test("keeps the original and allows retry after a partial write", async () => {
+  const root = mkdtempSync(path.join(tmpdir(), "esqia-partial-"));
+  const target = path.join(root, "test.mdx");
+  writeFileSync(target, text);
+  function* interrupted() {
+    yield "partial";
+    throw new Error("disk full");
+  }
+  await expect(writeAtomic(target, interrupted())).rejects.toThrow("disk full");
+  expect(readFileSync(target, "utf8")).toBe(text);
+  await expect(fs.readdir(root)).resolves.toEqual(["test.mdx"]);
+  await writeAtomic(target, "retry");
+  expect(readFileSync(target, "utf8")).toBe("retry");
 });

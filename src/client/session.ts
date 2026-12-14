@@ -1,7 +1,7 @@
 import type { Editor } from "@tiptap/core";
 import type { ClientConfig } from "../shared/config";
 import type { Intent } from "../shared/ops";
-import { type Backend, errorText } from "./api";
+import { type Backend, errorText, type HistoryState } from "./api";
 import {
   type Block,
   editableBeside,
@@ -33,19 +33,21 @@ const PAGE_BEHIND =
 const NOTICE_FOR = 6000;
 
 export interface SessionSnapshot {
-  changed: number;
+  canRevert: boolean;
   config: ClientConfig | null;
   notice: string | null;
-  redoable: number;
+  redoable: boolean;
   run: Run | null;
+  undoable: boolean;
   writing: boolean;
 }
 
 export const INITIAL_SESSION: SessionSnapshot = {
-  changed: 0,
+  canRevert: false,
+  undoable: false,
   config: null,
   notice: null,
-  redoable: 0,
+  redoable: false,
   run: null,
   writing: false,
 };
@@ -63,6 +65,7 @@ export class Session extends Store<SessionSnapshot> {
   private readonly sequence = new EditSequence((writing) =>
     this.update({ writing })
   );
+  private changesRequest = 0;
   private editable = false;
   private lastFile: string | null = null;
   private undoFiles: string[] = [];
@@ -76,14 +79,10 @@ export class Session extends Store<SessionSnapshot> {
     super(INITIAL_SESSION);
     this.backend = backend;
     this.sync = sync;
-    this.edits = new FileEdits(backend, sync);
+    this.edits = new FileEdits(backend, sync, this.receiveChanges);
   }
 
-  get canUndo() {
-    return this.sync.refreshes;
-  }
-
-  get canRedo() {
+  get supportsHistory() {
     return this.sync.refreshes;
   }
 
@@ -103,16 +102,40 @@ export class Session extends Store<SessionSnapshot> {
     this.refreshChanges();
   }
 
-  private refreshChanges = () => {
+  private readonly receiveChanges = (changes?: HistoryState) => {
+    if (!changes) {
+      this.refreshChanges();
+      return;
+    }
+    this.changesRequest++;
+    this.undoFiles = changes.files;
+    this.redoFiles = changes.redoFiles;
+    const undoable = changes.edits > 0;
+    const canRevert = changes.canRevert ?? undoable;
+    const redoable = changes.redos > 0;
+    if (
+      this.snapshot.canRevert !== canRevert ||
+      this.snapshot.undoable !== undoable ||
+      this.snapshot.redoable !== redoable
+    ) {
+      this.update({ canRevert, undoable, redoable });
+    }
+  };
+
+  private refreshChanges() {
+    const request = ++this.changesRequest;
     this.backend
       .changes()
       .then((changes) => {
-        this.undoFiles = changes.files;
-        this.redoFiles = changes.redoFiles;
-        this.update({ changed: changes.edits, redoable: changes.redos });
+        if (request !== this.changesRequest) {
+          return;
+        }
+        this.receiveChanges(changes);
       })
-      .catch(() => this.update({ changed: 0, redoable: 0 }));
-  };
+      .catch((error: unknown) =>
+        console.warn("esqia: Could not refresh history", error)
+      );
+  }
 
   private readonly fail = (text: string) => {
     clearTimeout(this.noticeTimer);
@@ -198,14 +221,10 @@ export class Session extends Store<SessionSnapshot> {
         this.fail(PAGE_BEHIND);
         return;
       }
-      const { caret, file, hash, path, placement, range, source } =
-        located.opening;
       const next = new Run({
-        caret,
+        ...located.opening,
         config,
         edits: this.edits,
-        file,
-        hash,
         onClose: () => {
           if (next.editor.isDestroyed) {
             this.runs.delete(next);
@@ -221,15 +240,10 @@ export class Session extends Store<SessionSnapshot> {
           }
         },
         onLeave: (direction, x) => this.leave(next, direction, x),
-        onSaved: this.refreshChanges,
-        path,
-        placement,
-        range,
-        source,
         sync: this.sync,
       });
       this.runs.add(next);
-      this.lastFile = file;
+      this.lastFile = next.file;
       this.update({ run: next });
       return next;
     } catch (error) {
@@ -312,7 +326,6 @@ export class Session extends Store<SessionSnapshot> {
           intent(block)
         );
         this.lastFile = block.file;
-        this.refreshChanges();
         return changed ? block.version : null;
       }, this.runClosed);
       return written ?? null;
@@ -330,35 +343,23 @@ export class Session extends Store<SessionSnapshot> {
     return this.step(this.backend.redo, () => this.redoFiles);
   }
 
-  private async step(
-    apply: (file: string) => Promise<unknown>,
-    pending: () => string[]
-  ) {
+  private async step(apply: Backend["undo"], pending: () => string[]) {
     if (!this.sync.refreshes) {
       return;
     }
     try {
       await this.sequence.write(async () => {
-        const stepped = pending();
-        const file =
-          this.lastFile && stepped.includes(this.lastFile)
-            ? this.lastFile
-            : (stepped.at(-1) ?? this.lastFile ?? firstFile());
+        const file = pending().at(-1) ?? this.lastFile ?? firstFile();
         if (file) {
-          await apply(file);
+          const { changes } = await apply(file);
+          this.receiveChanges(changes);
         }
       }, this.runClosed);
     } catch (error) {
       this.fail(errorText(error));
-    } finally {
       this.refreshChanges();
     }
   }
-
-  readonly lineOf = async (block: Pick<Block, "file" | "start">) => {
-    const { source } = await this.backend.source(block.file);
-    return lineAt(source, block.start);
-  };
 
   async openInEditor(block = firstVisibleBlock()) {
     const { open } = this.backend;
@@ -366,7 +367,8 @@ export class Session extends Store<SessionSnapshot> {
       return;
     }
     try {
-      await open(block.file, await this.lineOf(block));
+      const { source } = await this.backend.source(block.file);
+      await open(block.file, lineAt(source, block.start));
     } catch (error) {
       this.fail(errorText(error));
     }
@@ -377,7 +379,13 @@ export class Session extends Store<SessionSnapshot> {
       const done = await this.sequence.write(async () => {
         const { reverted, skipped } = await this.backend.revert();
         this.sync.reverted();
-        this.update({ changed: 0, redoable: 0 });
+        this.receiveChanges({
+          canRevert: false,
+          files: [],
+          redoFiles: [],
+          edits: 0,
+          redos: 0,
+        });
         if (skipped.length === 0) {
           return true;
         }
@@ -388,6 +396,7 @@ export class Session extends Store<SessionSnapshot> {
       }, this.runClosed);
       return done ?? false;
     } catch (error) {
+      this.refreshChanges();
       this.fail(errorText(error));
       return false;
     }

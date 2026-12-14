@@ -2,11 +2,12 @@ import { Editor, getSchema } from "@tiptap/core";
 import { NodeSelection, Selection } from "@tiptap/pm/state";
 import type { ClientConfig } from "../shared/config";
 import { detectStyle } from "../shared/markdown";
-import type { BlockRange, Path } from "../shared/ops";
+import type { BlockRange } from "../shared/ops";
 import type { Block } from "./blocks";
-import { type Caret, placeCaret } from "./caret";
+import { placeCaret } from "./caret";
 import { createExtensions } from "./editor";
 import type { Closing, FileEdits, RunEdits } from "./file-edits";
+import type { Opening } from "./opening";
 import type { PageSync } from "./page";
 import { parseRun } from "./parse-run";
 import { serializeRun } from "./serialize-run";
@@ -19,16 +20,6 @@ const ARROWS: Record<string, -1 | 1 | undefined> = {
   ArrowUp: -1,
 };
 
-export interface RunSnapshot {
-  revision: number;
-  saving: boolean;
-}
-
-export const IDLE_RUN: RunSnapshot = {
-  revision: 0,
-  saving: false,
-};
-
 export interface Placement {
   at: "run" | "after";
   blocks: Block[];
@@ -36,27 +27,19 @@ export interface Placement {
   range: BlockRange;
 }
 
-export interface RunOptions {
-  caret?: Caret;
+export interface RunOptions extends Opening {
   config: ClientConfig;
   edits: FileEdits;
-  file: string;
-  hash: string;
   onClose: () => void;
   onError: (message: string) => void;
   onFocus: (run: Run) => void;
   onLeave: (direction: -1 | 1, x: number) => boolean;
-  onSaved: () => void;
-  path: Path;
-  placement: Placement;
-  range: BlockRange;
-  source: string;
   sync: PageSync;
 }
 
 let opened = 0;
 
-export class Run extends Store<RunSnapshot> {
+export class Run extends Store<boolean> {
   readonly id = ++opened;
   readonly file: string;
   readonly root: HTMLElement;
@@ -70,13 +53,16 @@ export class Run extends Store<RunSnapshot> {
   private refused = false;
 
   constructor(options: RunOptions) {
-    super(IDLE_RUN);
+    super(false);
     const { at, blocks, mount, range: rendered } = options.placement;
     const { config, edits, file, hash, path, range, source, sync } = options;
     this.file = file;
     this.onClose = options.onClose;
     this.onLeave = options.onLeave;
-    const style = { ...detectStyle(source), smartypants: config.smartypants };
+    const style = {
+      ...detectStyle(source, options.tree),
+      smartypants: config.smartypants,
+    };
 
     this.root = document.createElement("div");
     this.root.className = "esqia-editor";
@@ -87,7 +73,7 @@ export class Run extends Store<RunSnapshot> {
       config,
       slash: { onChange: this.slash.show, onKeyDown: this.slash.key },
       spacers: style.spacers,
-      templates: sampleTemplates(file, source, path),
+      templates: sampleTemplates(file, source, path, options.tree),
     });
     const { doc, originals } = parseRun(
       source.slice(range.start, range.end),
@@ -112,8 +98,7 @@ export class Run extends Store<RunSnapshot> {
         this.refused = true;
         this.setEditable(false);
       },
-      onSaved: options.onSaved,
-      onSaving: (saving) => this.update({ saving }),
+      onSaving: (saving) => this.set(saving),
       page: sync.open({
         blocks,
         editor: this.editor,
@@ -132,12 +117,19 @@ export class Run extends Store<RunSnapshot> {
 
     this.editor.on("update", () => this.saves.schedule());
     this.editor.on("focus", () => options.onFocus(this));
-    this.editor.on("transaction", () =>
-      this.update({ revision: this.snapshot.revision + 1 })
-    );
     matchLayout(this.editor.view.dom, this.root);
     placeCaret(this.editor, options.caret);
   }
+
+  subscribeSelection = (listener: () => void) => {
+    this.editor.on("transaction", listener);
+    return () => this.editor.off("transaction", listener);
+  };
+
+  selectedState = () => {
+    const { state } = this.editor;
+    return state.selection.empty ? null : state;
+  };
 
   setEditable(editable: boolean) {
     if (!(this.editor.isDestroyed || this.closing)) {

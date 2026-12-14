@@ -267,14 +267,6 @@ export default defineConfig({
     "unicorn/prefer-type-error": "off",
     "unicorn/switch-case-braces": "off",
     "unicorn/text-encoding-identifier-case": "off",
-    "landmines/no-silent-catch": [
-      "error",
-      {
-        allow: {
-          "apps/web/src/hooks/use-video-element-state.ts": 1,
-          "src/client/block-controls.tsx": 1,
-        },
-      },
-    ],
+    "landmines/no-silent-catch": "error",
   },
 });

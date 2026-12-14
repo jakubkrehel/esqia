@@ -1,7 +1,7 @@
 import { Menu } from "@base-ui/react/menu";
 import { useEffect, useRef, useState } from "react";
-import { flushSync } from "react-dom";
-import type { Block } from "./blocks";
+import { WRAPPER } from "../shared/wrapper";
+import { type Block, fileBlocks, watchBlocks } from "./blocks";
 import type { SlashItem } from "./commands";
 import {
   dropTarget,
@@ -15,11 +15,8 @@ import {
 } from "./geometry";
 import { GripIcon, PlusIcon, TrashIcon } from "./icons";
 
-const commitBeforePaint = flushSync;
 const MODIFIERS = new Set(["Alt", "Control", "Meta", "Shift"]);
 const TYPING_PAUSE = 600;
-
-type LineOf = (block: Pick<Block, "file" | "start">) => Promise<number>;
 
 interface Drag {
   block: Block;
@@ -29,9 +26,9 @@ interface Drag {
 }
 
 interface BlockControlsProps {
+  canOpen: boolean;
   host: HTMLElement;
   inserts: SlashItem[];
-  lineOf?: LineOf;
   onDelete: (block: Block) => void;
   onInsert: (block: Block, item: SlashItem) => void;
   onMove: (block: Block, target: Block | null) => void;
@@ -41,7 +38,7 @@ interface BlockControlsProps {
 export function BlockControls({
   host,
   inserts,
-  lineOf,
+  canOpen,
   onMove,
   onInsert,
   onDelete,
@@ -63,17 +60,35 @@ export function BlockControls({
     let typing = false;
     let pause: ReturnType<typeof setTimeout> | undefined;
 
+    let invalidated = false;
     const measure = () => {
       frame = 0;
-      commitBeforePaint(() =>
-        setHover(typing ? null : hitTest(pointer.x, pointer.y))
+      if (cancelDrag.current) {
+        return;
+      }
+      const next =
+        typing || pointer.x < 0 ? null : hitTest(pointer.x, pointer.y);
+      const refresh = invalidated;
+      invalidated = false;
+      setHover((current) =>
+        !refresh && current?.el === next?.el ? current : next
       );
     };
     const schedule = () => {
       frame ||= requestAnimationFrame(measure);
     };
+    const invalidate = () => {
+      invalidated = true;
+      schedule();
+    };
+    const unwatch = watchBlocks(() => {
+      cancelDrag.current?.();
+      invalidate();
+    });
+    const resize = new ResizeObserver(invalidate);
+    resize.observe(document.body);
     const onPointerMove = (event: PointerEvent) => {
-      if (event.composedPath().includes(host)) {
+      if (cancelDrag.current || event.composedPath().includes(host)) {
         return;
       }
       pointer = { x: event.clientX, y: event.clientY };
@@ -108,19 +123,21 @@ export function BlockControls({
 
     document.addEventListener("pointermove", onPointerMove, { passive: true });
     document.addEventListener("pointerdown", onPointerDown, true);
-    window.addEventListener("scroll", schedule, {
+    window.addEventListener("scroll", invalidate, {
       capture: true,
       passive: true,
     });
-    window.addEventListener("resize", schedule);
+    window.addEventListener("resize", invalidate);
     window.addEventListener("keydown", onKeyDown, true);
     return () => {
+      unwatch();
+      resize.disconnect();
       cancelAnimationFrame(frame);
       clearTimeout(pause);
       document.removeEventListener("pointermove", onPointerMove);
       document.removeEventListener("pointerdown", onPointerDown, true);
-      window.removeEventListener("scroll", schedule, true);
-      window.removeEventListener("resize", schedule);
+      window.removeEventListener("scroll", invalidate, true);
+      window.removeEventListener("resize", invalidate);
       window.removeEventListener("keydown", onKeyDown, true);
     };
   }, [host]);
@@ -129,15 +146,43 @@ export function BlockControls({
     event: React.PointerEvent<HTMLButtonElement>,
     block: Block
   ) => {
+    if (event.button !== 0 || cancelDrag.current) {
+      return;
+    }
     event.preventDefault();
+    const siblings = fileBlocks(block.file).filter(
+      (sibling) => sibling.el.parentElement === block.el.parentElement
+    );
     const origin = { x: event.clientX, y: event.clientY };
     let y = origin.y;
     let moved = false;
     let frame = 0;
     setDrag({ block, glide: false, line: null, moved: false });
 
-    const place = (glide: boolean) =>
-      setDrag({ block, glide, line: dropTarget(block, y).line, moved: true });
+    let scrolled = false;
+    let last: Rect | null = null;
+    const update = () => {
+      frame = 0;
+      const line = dropTarget(block, y, siblings).line;
+      if (
+        scrolled ||
+        !last ||
+        line?.top !== last.top ||
+        line.left !== last.left ||
+        line.width !== last.width
+      ) {
+        setDrag({ block, glide: !scrolled, line, moved: true });
+        last = line;
+      }
+      scrolled = false;
+      const speed = edgeScroll(y);
+      if (speed) {
+        window.scrollBy({ behavior: "instant", top: speed });
+      }
+    };
+    const schedule = () => {
+      frame ||= requestAnimationFrame(update);
+    };
     const onPointerMove = (move: PointerEvent) => {
       if (
         !moved &&
@@ -147,19 +192,13 @@ export function BlockControls({
       }
       moved = true;
       y = move.clientY;
-      place(true);
+      schedule();
     };
     const onScroll = () => {
       if (moved) {
-        place(false);
+        scrolled = true;
+        schedule();
       }
-    };
-    const scrollAtEdge = () => {
-      const speed = moved ? edgeScroll(y) : 0;
-      if (speed) {
-        window.scrollBy({ behavior: "instant", top: speed });
-      }
-      frame = requestAnimationFrame(scrollAtEdge);
     };
     const stop = () => {
       cancelAnimationFrame(frame);
@@ -175,7 +214,7 @@ export function BlockControls({
     const onPointerUp = (up: PointerEvent) => {
       stop();
       if (moved) {
-        onMove(block, dropTarget(block, up.clientY).target);
+        onMove(block, dropTarget(block, up.clientY, siblings).target);
       }
     };
     const onKeyDown = (key: KeyboardEvent) => {
@@ -194,12 +233,11 @@ export function BlockControls({
       passive: true,
     });
     window.addEventListener("keydown", onKeyDown, true);
-    frame = requestAnimationFrame(scrollAtEdge);
   };
 
   const block = drag?.block ?? menu ?? hover;
   const geometry = block && measureBlock(block);
-  const origin = pageOrigin();
+  const origin = block ? pageOrigin() : { left: 0, top: 0 };
 
   return (
     <Menu.Root
@@ -264,13 +302,8 @@ export function BlockControls({
           </Menu.Popup>
         </Menu.Positioner>
       </Menu.Portal>
-      {block && geometry && (
-        <OpenTag
-          block={block}
-          hidden={Boolean(drag)}
-          lineOf={lineOf}
-          style={tagPosition(geometry)}
-        />
+      {block && geometry && canOpen && !drag && (
+        <OpenTag block={block} style={tagPosition(geometry)} />
       )}
     </Menu.Root>
   );
@@ -278,17 +311,12 @@ export function BlockControls({
 
 function OpenTag({
   block,
-  hidden,
-  lineOf,
   style,
 }: {
   block: Block;
-  hidden: boolean;
-  lineOf?: LineOf;
   style: React.CSSProperties;
 }) {
   const [alt, setAlt] = useState(false);
-  const opening = alt && lineOf !== undefined;
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => setAlt(event.altKey);
@@ -307,53 +335,22 @@ function OpenTag({
   }, []);
 
   useEffect(() => {
-    if (!opening) {
+    if (!alt) {
       return;
     }
     document.documentElement.dataset.esqiaOpen = "";
     return () => {
       delete document.documentElement.dataset.esqiaOpen;
     };
-  }, [opening]);
+  }, [alt]);
 
-  if (!opening || hidden) {
+  if (!alt) {
     return null;
   }
-  return (
-    <OpenLabel
-      block={block}
-      key={`${block.file}:${block.start}`}
-      lineOf={lineOf}
-      style={style}
-    />
-  );
-}
-
-function OpenLabel({
-  block,
-  lineOf,
-  style,
-}: {
-  block: Block;
-  lineOf: LineOf;
-  style: React.CSSProperties;
-}) {
-  const [line, setLine] = useState<number | null>(null);
-  const { file, start } = block;
-
-  useEffect(() => {
-    let current = true;
-    lineOf({ file, start })
-      .then((found) => current && setLine(found))
-      .catch(() => undefined);
-    return () => {
-      current = false;
-    };
-  }, [file, start, lineOf]);
-
+  const line = block.el.getAttribute(WRAPPER.line);
   return (
     <div className="tag" style={style}>
-      {file.split("/").at(-1)}
+      {block.file.split("/").at(-1)}
       {line !== null && `:${line}`}
     </div>
   );

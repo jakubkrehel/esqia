@@ -112,7 +112,9 @@ function listToJson(list: FlatList, source: string): JSONContent {
 }
 
 function listAttrs(list: FlatList, source: string): ListAttrs {
-  const [first, second] = list.children.map((item) => sliceOf(item, source));
+  const [first, second] = list.children
+    .slice(0, 2)
+    .map((item) => sliceOf(item, source));
   const spread = Boolean(list.spread);
   if (!list.ordered) {
     return { marker: first.charAt(0) as BulletMarker, ordered: false, spread };

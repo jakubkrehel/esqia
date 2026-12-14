@@ -1,3 +1,5 @@
+import type { Root } from "mdast";
+import { parseMdx } from "../shared/markdown";
 import type { BlockRange, Path } from "../shared/ops";
 import { blockAhead, runAhead, runAround } from "../shared/runs";
 import { sourceBlocks } from "../shared/wrapper";
@@ -20,6 +22,7 @@ export interface Opening {
   placement: Placement;
   range: BlockRange;
   source: string;
+  tree: Root;
 }
 
 export type Located =
@@ -50,11 +53,12 @@ export async function locateOpening(
   if (!path || readBlock(block.el).version !== version) {
     return BEHIND;
   }
+  const tree = parseMdx(source);
   const span = path.ahead
     ? runAhead(
         path,
         anchors,
-        sourceBlocks(source, file, hash),
+        sourceBlocks(source, file, hash, tree),
         placement.at === "run"
       )
     : spanOf(anchors);
@@ -74,6 +78,7 @@ export async function locateOpening(
       placement,
       range: placedRange(placement.at, span),
       source,
+      tree,
     },
     state: "ready",
   };
