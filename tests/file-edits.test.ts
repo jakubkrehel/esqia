@@ -10,6 +10,7 @@ import type {
 import { Session } from "../src/client/session";
 import { clientConfig } from "../src/shared/config";
 import { memoryStore } from "../src/shared/history";
+import { parseMdx } from "../src/shared/markdown";
 import type { BlockRange } from "../src/shared/ops";
 
 const source = "# Title\n\nFirst.\n\nSecond.\n";
@@ -172,6 +173,27 @@ describe("run edits", () => {
     expect(closed[0]).toMatchObject({ discard: true, wrote: false });
     await expect(file()).resolves.toBe("# Title\n\nRewritten.\n\nSecond.\n");
   });
+});
+
+test("reuses the full-file parse until the source changes", async () => {
+  const { backend, edits } = setup();
+  const file = "a.mdx";
+  const first = await edits.read(file, "initial");
+  const tree = first.getTree();
+  const again = await edits.read(file, "initial");
+  expect(again.getTree()).toBe(tree);
+
+  const { hash } = await backend.edit(file, "initial", {
+    kind: "replace",
+    op: { start: 9, end: 15, expected: "First.", text: "Other." },
+  });
+  const behind = await edits.read(file, "initial");
+  expect(behind.path).toBeNull();
+
+  const changed = await edits.read(file, hash);
+  expect(changed.getTree()).toEqual(
+    parseMdx(source.replace("First.", "Other."))
+  );
 });
 
 const second = { end: 24, start: 17 };

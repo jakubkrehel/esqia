@@ -1,4 +1,6 @@
+import type { Root } from "mdast";
 import type { Changes } from "../shared/history";
+import { parseMdx } from "../shared/markdown";
 import {
   type BlockRange,
   type Intent,
@@ -53,6 +55,7 @@ export class FileEdits {
   private readonly sync: PageSync;
   private readonly written = new Map<string, Written[]>();
   private readonly onChanges?: (changes?: Changes) => void;
+  private parsed?: { source: string; tree: Root };
 
   constructor(
     backend: Backend,
@@ -65,8 +68,20 @@ export class FileEdits {
   }
 
   async read(file: string, version: string) {
-    const fetched = await this.backend.source(file);
-    return { ...fetched, path: this.pathBetween(file, version, fetched.hash) };
+    const { hash, source } = await this.backend.source(file);
+    return {
+      getTree: () => this.treeFor(source),
+      hash,
+      path: this.pathBetween(file, version, hash),
+      source,
+    };
+  }
+
+  private treeFor(source: string): Root {
+    if (this.parsed?.source !== source) {
+      this.parsed = { source, tree: parseMdx(source) };
+    }
+    return this.parsed.tree;
   }
 
   pathBetween(file: string, version: string, hash: string): Path | null {
