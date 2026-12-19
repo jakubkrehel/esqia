@@ -17,7 +17,7 @@ import { FileEdits } from "./file-edits";
 import { edgePoint, firstVisibleBlock } from "./geometry";
 import {
   type Located,
-  locateOpening,
+  OpeningLocator,
   type OpenTarget,
   type Selected,
 } from "./opening";
@@ -61,6 +61,7 @@ function files(count: number) {
 }
 
 export class Session extends Store<SessionSnapshot> {
+  private readonly openings = new OpeningLocator();
   private readonly runs = new Set<Run>();
   private readonly sequence = new EditSequence((writing) =>
     this.update({ writing })
@@ -257,12 +258,12 @@ export class Session extends Store<SessionSnapshot> {
     target: OpenTarget,
     selected: Selected
   ): Promise<Located> {
-    const located = await locateOpening(this.edits, target, selected);
+    const located = await this.openings.locate(this.edits, target, selected);
     if (located.state !== "behind") {
       return located;
     }
     await this.runClosed();
-    return locateOpening(this.edits, target, selected);
+    return this.openings.locate(this.edits, target, selected);
   }
 
   private leave(run: Run, direction: -1 | 1, x: number): boolean {
