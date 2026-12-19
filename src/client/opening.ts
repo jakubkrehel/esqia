@@ -1,4 +1,5 @@
 import type { Root } from "mdast";
+import { parseMdx } from "../shared/markdown";
 import type { BlockRange, Path } from "../shared/ops";
 import { blockAhead, runAhead, runAround } from "../shared/runs";
 import { sourceBlocks } from "../shared/wrapper";
@@ -32,55 +33,62 @@ export type Located =
 const GONE: Located = { state: "gone" };
 const BEHIND: Located = { state: "behind" };
 
-export async function locateOpening(
-  edits: FileEdits,
-  target: OpenTarget,
-  selected: Selected
-): Promise<Located> {
-  const rendered = fileBlocks(target.block.file);
-  const block = follow(edits, target.block, rendered);
-  const placed = block && place(target.at, block, rendered);
-  if (!placed) {
-    return GONE;
-  }
-  const { anchors, placement } = placed;
-  const { file, version } = block;
-  const { getTree, hash, path, source } = await edits.read(file, version);
-  if (!block.el.isConnected) {
-    return GONE;
-  }
-  if (!path || readBlock(block.el).version !== version) {
-    return BEHIND;
-  }
-  const tree = getTree();
-  const span = path.ahead
-    ? runAhead(
+export class OpeningLocator {
+  private parsed?: { source: string; tree: Root };
+
+  async locate(
+    edits: FileEdits,
+    target: OpenTarget,
+    selected: Selected
+  ): Promise<Located> {
+    const rendered = fileBlocks(target.block.file);
+    const block = follow(edits, target.block, rendered);
+    const placed = block && place(target.at, block, rendered);
+    if (!placed) {
+      return GONE;
+    }
+    const { anchors, placement } = placed;
+    const { file, version } = block;
+    const { hash, path, source } = await edits.read(file, version);
+    if (!block.el.isConnected) {
+      return GONE;
+    }
+    if (!path || readBlock(block.el).version !== version) {
+      return BEHIND;
+    }
+    if (this.parsed?.source !== source) {
+      this.parsed = { source, tree: parseMdx(source) };
+    }
+    const { tree } = this.parsed;
+    const span = path.ahead
+      ? runAhead(
+          path,
+          anchors,
+          sourceBlocks(source, file, hash, tree),
+          placement.at === "run"
+        )
+      : spanOf(anchors);
+    if (!span) {
+      return BEHIND;
+    }
+    const index = anchors.findIndex((anchor) => anchor.el === block.el);
+    return {
+      opening: {
+        caret:
+          placement.at === "run"
+            ? { anchor: 0, head: 0, ...selected, index }
+            : undefined,
+        file,
+        hash,
         path,
-        anchors,
-        sourceBlocks(source, file, hash, tree),
-        placement.at === "run"
-      )
-    : spanOf(anchors);
-  if (!span) {
-    return BEHIND;
+        placement,
+        range: placedRange(placement.at, span),
+        source,
+        tree,
+      },
+      state: "ready",
+    };
   }
-  const index = anchors.findIndex((anchor) => anchor.el === block.el);
-  return {
-    opening: {
-      caret:
-        placement.at === "run"
-          ? { anchor: 0, head: 0, ...selected, index }
-          : undefined,
-      file,
-      hash,
-      path,
-      placement,
-      range: placedRange(placement.at, span),
-      source,
-      tree,
-    },
-    state: "ready",
-  };
 }
 
 function follow(edits: FileEdits, block: Block, rendered: Block[]) {
