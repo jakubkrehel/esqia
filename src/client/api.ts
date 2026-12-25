@@ -32,10 +32,6 @@ export interface Backend {
   undo: (file: string) => Promise<MutationResult>;
 }
 
-const url = process.env.NEXT_PUBLIC_ESQIA_URL;
-
-export const configured = Boolean(url);
-
 const post = (body: unknown): RequestInit => ({
   body: JSON.stringify(body),
   headers: { "content-type": "application/json" },
@@ -93,6 +89,6 @@ export function sidecarBackend(address: string, token: string): Backend {
 }
 
 export const sidecar = sidecarBackend(
-  url ?? "",
+  process.env.NEXT_PUBLIC_ESQIA_URL ?? "",
   process.env.NEXT_PUBLIC_ESQIA_TOKEN ?? ""
 );

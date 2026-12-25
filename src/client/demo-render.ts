@@ -1,6 +1,7 @@
 import type { Editor } from "@tiptap/core";
 import { type BlockRange, mapRange, type Op } from "../shared/ops";
-import { sourceBlocks, type WrapperFields } from "../shared/wrapper";
+import { sourceBlocks } from "../shared/source-blocks";
+import type { WrapperFields } from "../shared/wrapper";
 import {
   createWrapper,
   fileWrappers,
