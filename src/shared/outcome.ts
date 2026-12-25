@@ -6,8 +6,7 @@ export interface Failure {
 }
 
 export type Outcome<T extends object = object> =
-  | ({ ok: true; hash: string } & T)
-  | Failure;
+  ({ ok: true; hash: string } & T) | Failure;
 
 export class ConflictError extends Error {
   override readonly name = "ConflictError";

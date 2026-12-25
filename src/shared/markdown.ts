@@ -14,17 +14,12 @@ import remarkMdx from "remark-mdx";
 import remarkParse from "remark-parse";
 import remarkSmartypants from "remark-smartypants";
 import { unified } from "unified";
+import type { Smartypants } from "./config";
 
 export const LINE_BREAK = "<br />";
 
 export type BlockType =
-  | "paragraph"
-  | "heading"
-  | "code"
-  | "list"
-  | "spacer"
-  | "media"
-  | "block";
+  "paragraph" | "heading" | "code" | "list" | "spacer" | "media" | "block";
 
 export const EDITABLE: ReadonlySet<BlockType> = new Set([
   "paragraph",
@@ -88,15 +83,6 @@ export type ListMarkers = Pick<
   Options,
   "bullet" | "bulletOrdered" | "incrementListMarker"
 >;
-
-export type Smartypants =
-  | false
-  | {
-      dashes?: boolean | "oldschool" | "inverted";
-      ellipses?: boolean;
-      quotes?: boolean;
-      backticks?: boolean | "all";
-    };
 
 export interface MarkdownStyle {
   emphasis: "*" | "_";

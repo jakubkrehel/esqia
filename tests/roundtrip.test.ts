@@ -85,6 +85,7 @@ describe.skipIf(files.length === 0)("round trip over real content", () => {
     it(`${name}: untouched runs are written back byte for byte`, () => {
       for (const slice of runs(source)) {
         const { doc, originals } = parseRun(slice, schema, SMARTYPANTS);
+
         expect(serializeRun(doc, originals, style)).toBe(slice);
       }
     });
@@ -100,6 +101,7 @@ describe.skipIf(files.length === 0)("round trip over real content", () => {
             ? { text: reparsed && serializeBlock(reparsed, style) }
             : { block: reparsed && strip(reparsed), text };
           const expected = padded ? { text } : { block: strip(block), text };
+
           expect(actual).toEqual(expected);
         });
       }
@@ -138,6 +140,7 @@ describe.skipIf(files.length === 0)("round trip over real content", () => {
     console.log(
       `${same}/${total} blocks byte-identical when re-serialized\n${differing.join("\n")}`
     );
+
     expect(same / total).toBeGreaterThan(0.9);
   });
 });
@@ -150,6 +153,7 @@ describe("smartypants", () => {
       schema,
       SMARTYPANTS
     ).doc;
+
     expect(node.textContent).toBe("I don’t think “so”… -- maybe");
     expect(serializeBlock(node.firstChild as PMNode, style)).toBe(
       `I don't think "so"... -- maybe`
@@ -170,16 +174,19 @@ describe("line breaks the editor adds", () => {
 
   it("keeps one automatic break between paragraphs, even when two were added", () => {
     const doc = build([paragraph("One."), spacer, spacer, paragraph("Two.")]);
+
     expect(serializeRun(doc, new Map(), style)).toBe("One.\n\n<br />\n\nTwo.");
   });
 
   it("drops an automatic break with no paragraph after it", () => {
     const doc = build([paragraph("One."), spacer, { type: "paragraph" }]);
+
     expect(serializeRun(doc, new Map(), style)).toBe("One.");
   });
 
   it("keeps a break the writer added, even on its own", () => {
     const doc = build([chosenSpacer, { type: "paragraph" }]);
+
     expect(serializeRun(doc, new Map(), style)).toBe("<br />");
   });
 });

@@ -36,6 +36,7 @@ describe("ops", () => {
 
   it("replaces a range", () => {
     const [, first] = blocks;
+
     expect(
       apply([
         {
@@ -52,6 +53,7 @@ describe("ops", () => {
     const result = applyOps(source, [
       { end: 15, expected: "Other.", start: 9, text: "" },
     ]);
+
     expect(result.ok).toBe(false);
   });
 
@@ -60,6 +62,7 @@ describe("ops", () => {
       { end: 10, expected: source.slice(0, 10), start: 0, text: "" },
       { end: 12, expected: source.slice(5, 12), start: 5, text: "" },
     ]);
+
     expect(result.ok).toBe(false);
   });
 
@@ -90,6 +93,7 @@ describe("ops", () => {
 
   it("refuses to delete a block whose text is not the one expected", () => {
     const [first, second] = [blocks[1], blocks[3]];
+
     expect(apply(removeOps(source, first, "First."))).toBe(
       "# Title\n\n<br />\n\nSecond.\n\n<Demo />\n"
     );
@@ -104,6 +108,7 @@ describe("ops", () => {
       const result = applyOps(text, removeOps(text, { end, start }));
       return result.ok ? result.source : result.reason;
     };
+
     expect(remove("A\n\n\n\nB", 3)).toBe("A\n\nB");
     expect(remove("\n\nB", 0)).toBe("B");
     expect(remove("A\n\n\n", 3)).toBe("A\n");
@@ -119,7 +124,9 @@ describe("mapping ranges through ops", () => {
     const moved = apply(ops);
     const text = (from: string, range: { start: number; end: number } | null) =>
       range && from.slice(range.start, range.end);
+
     expect(mapRange(ops, blocks[4])).toBeNull();
+
     for (const block of blocks.slice(0, 4)) {
       expect(text(moved, mapRange(ops, block))).toBe(text(source, block));
     }
@@ -135,8 +142,11 @@ describe("mapping ranges through ops", () => {
         text: "First line.",
       },
     ];
+
     expect(mapSpan(ops, run)).toEqual({ end: run.end + 5, start: run.start });
+
     const empty = { end: blocks[1].end, start: blocks[1].end };
+
     expect(
       mapSpan(
         [

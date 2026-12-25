@@ -33,9 +33,12 @@ describe("writes", () => {
       return Promise.resolve();
     }, nothingOpen);
     await Promise.resolve();
+
     expect(order).toEqual([]);
+
     first.resolve(undefined);
     await Promise.all([slow, fast]);
+
     expect(order).toEqual(["first", "second"]);
   });
 
@@ -46,6 +49,7 @@ describe("writes", () => {
       nothingOpen
     );
     const next = sequence.write(() => Promise.resolve("written"), nothingOpen);
+
     await expect(failed).rejects.toThrow("Changed on disk.");
     await expect(next).resolves.toBe("written");
   });
@@ -55,10 +59,13 @@ describe("writes", () => {
     const first = deferred<undefined>();
     const slow = sequence.write(() => first.promise, nothingOpen);
     const fast = sequence.write(() => Promise.resolve(), nothingOpen);
+
     expect(busy).toEqual([true, true]);
+
     first.resolve(undefined);
     await Promise.all([slow, fast]);
     await Promise.resolve();
+
     expect(busy.at(-1)).toBe(false);
     expect(busy.filter((state) => !state)).toHaveLength(1);
   });
@@ -71,13 +78,17 @@ describe("writes", () => {
     );
     const waiting = sequence.write(action, () => settling.promise);
     await Promise.resolve();
+
     expect(action).not.toHaveBeenCalled();
+
     settling.resolve(true);
+
     await expect(waiting).resolves.toBe("written");
 
     const refused = vi.fn<() => Promise<string>>(() =>
       Promise.resolve("written")
     );
+
     await expect(
       sequence.write(refused, () => Promise.resolve(false))
     ).resolves.toBeUndefined();
@@ -101,12 +112,14 @@ describe("openings", () => {
     writing.resolve(undefined);
     await write;
     const newest = await opening;
+
     expect(order).toEqual(["written", "opened"]);
     expect(newest?.()).toBe(true);
   });
 
   it("are dropped when the open edit refuses to settle", async () => {
     const { sequence } = sequenced();
+
     await expect(
       sequence.open(() => Promise.resolve(false))
     ).resolves.toBeNull();
@@ -118,7 +131,9 @@ describe("openings", () => {
     const opening = sequence.open(() => settling.promise);
     const write = sequence.write(() => Promise.resolve(), nothingOpen);
     settling.resolve(true);
+
     await expect(opening).resolves.toBeNull();
+
     await write;
   });
 
@@ -128,6 +143,7 @@ describe("openings", () => {
     const older = sequence.open(() => settling.promise);
     const newer = sequence.open(nothingOpen);
     settling.resolve(true);
+
     await expect(older).resolves.toBeNull();
     expect((await newer)?.()).toBe(true);
   });
@@ -136,11 +152,14 @@ describe("openings", () => {
     const { sequence } = sequenced();
     const closed = await sequence.open(nothingOpen);
     sequence.supersede();
+
     expect(closed?.()).toBe(false);
 
     const written = await sequence.open(nothingOpen);
     const write = sequence.write(() => Promise.resolve(), nothingOpen);
+
     expect(written?.()).toBe(false);
+
     await write;
   });
 });

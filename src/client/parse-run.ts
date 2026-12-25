@@ -2,13 +2,8 @@ import type { JSONContent } from "@tiptap/core";
 import type { Node as PMNode, Schema } from "@tiptap/pm/model";
 import type { PhrasingContent, RootContent } from "mdast";
 import type { MdxJsxTextElement } from "mdast-util-mdx-jsx";
-import {
-  blockType,
-  curl,
-  type FlatList,
-  parseMdx,
-  type Smartypants,
-} from "../shared/markdown";
+import type { Smartypants } from "../shared/config";
+import { blockType, curl, type FlatList, parseMdx } from "../shared/markdown";
 import type { BulletMarker, ListAttrs, OrderedMarker } from "./lists";
 import { fingerprint, type Original } from "./serialize-run";
 

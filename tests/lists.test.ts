@@ -40,6 +40,7 @@ describe("lists", () => {
     const source = "Intro\n\n*   odd spacing\n*   kept\n\nOutro";
     const style = { ...detectStyle(source), smartypants: false as const };
     const { doc, originals } = parseRun(source, schema);
+
     expect(serializeRun(doc, originals, style)).toBe(source);
   });
 
@@ -71,6 +72,7 @@ describe("lists", () => {
       ],
       type: "doc",
     });
+
     expect(serializeRun(doc, new Map(), style)).toBe("- kept");
   });
 });

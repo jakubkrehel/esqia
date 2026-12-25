@@ -27,6 +27,7 @@ describe("edit history", () => {
   it("rejects a stale hash and a mismatched expected text", async () => {
     const { history } = setup();
     const op = { end: 15, expected: "First.", start: 9, text: "x" };
+
     await expect(
       history.edit("a.mdx", "stale", { kind: "replace", op })
     ).resolves.toMatchObject({
@@ -44,14 +45,17 @@ describe("edit history", () => {
   it("undoes and redoes, and clears redo on a new edit", async () => {
     const { history, read, replace } = setup();
     await replace("Second.");
+
     await expect(read()).resolves.toBe("# Hello\n\nSecond.\n");
     await expect(history.undo("a.mdx")).resolves.toMatchObject({ ok: true });
     await expect(read()).resolves.toBe("# Hello\n\nFirst.\n");
     expect(history.changes().redos).toBe(1);
     await expect(history.redo("a.mdx")).resolves.toMatchObject({ ok: true });
     await expect(read()).resolves.toBe("# Hello\n\nSecond.\n");
+
     await history.undo("a.mdx");
     await replace("Third.");
+
     await expect(history.redo("a.mdx")).resolves.toMatchObject({
       ok: false,
       reason: "nothing",
@@ -62,13 +66,17 @@ describe("edit history", () => {
     const { history, read, replace } = setup();
     await replace("One.", "run");
     await replace("Two.", "run");
+
     expect(history.changes().edits).toBe(1);
+
     await history.undo("a.mdx");
+
     await expect(read()).resolves.toBe("# Hello\n\nFirst.\n");
   });
 
   it("skips a no-op edit without recording it", async () => {
     const { history, replace } = setup();
+
     await expect(replace("First.")).resolves.toMatchObject({
       hash: "initial",
       ok: true,
@@ -92,6 +100,7 @@ describe("edit history", () => {
       range: second,
       target: first,
     });
+
     expect(moved.ok).toBe(true);
     await expect(read()).resolves.toBe("# Hello\n\nSecond.\n\nFirst.\n");
 
@@ -101,6 +110,7 @@ describe("edit history", () => {
       kind: "remove",
       range: { end: 16, start: 9 },
     });
+
     await expect(read()).resolves.toBe("# Hello\n\nFirst.\n");
   });
 
@@ -108,6 +118,7 @@ describe("edit history", () => {
     const { history, read, replace } = setup();
     await replace("One.");
     await replace("Two.");
+
     await expect(history.revertAll()).resolves.toEqual({
       reverted: ["a.mdx"],
       skipped: [],
@@ -129,6 +140,7 @@ describe("history boundaries", () => {
     const results = await Promise.all(
       ["B", "C"].map((text) => history.edit(file, "initial", change("A", text)))
     );
+
     expect(results.map((result) => result.ok)).toEqual([true, false]);
     await expect(read()).resolves.toBe("B");
   });
@@ -142,6 +154,7 @@ describe("history boundaries", () => {
       const hash = await store.write(file, "B external");
       await history.edit(file, hash, change("B", "C"), "run");
       await history[action](file);
+
       expect(store.text(file)).toBe("B external");
       expect(history.changes().edits).toBe(0);
     }
@@ -154,13 +167,20 @@ describe("history boundaries", () => {
     await history.edit(b, "initial", change("A", "B"));
     const { hash } = await history.source(file);
     await history.edit(file, hash, change("B", "C"));
+
     expect(history.changes().files).toEqual([b, file]);
+
     await history.undo(file);
+
     expect(history.changes().files).toEqual([file, b]);
+
     await history.undo(b);
     await history.undo(file);
+
     expect(history.changes().redoFiles).toEqual([b, file]);
+
     await history.redo(file);
+
     expect(history.changes().redoFiles).toEqual([file, b]);
   });
 
@@ -169,17 +189,22 @@ describe("history boundaries", () => {
     for (let i = 0; i < 101; i++) {
       await replace(String(i));
     }
+
     expect(history.changes().edits).toBe(100);
+
     for (let i = 0; i < 100; i++) {
       await history.undo(file);
     }
+
     await expect(history.undo(file)).resolves.toMatchObject({
       ok: false,
       reason: "nothing",
     });
     expect(history.changes().canRevert).toBe(true);
     await expect(read()).resolves.toBe("# Hello\n\n0\n");
+
     await history.revertAll();
+
     await expect(read()).resolves.toBe("# Hello\n\nFirst.\n");
   });
 });

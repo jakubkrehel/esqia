@@ -50,16 +50,21 @@ test("mounts the editor on a page that already has a block", async () => {
 
 test("mounts the editor once, when the first block appears", async () => {
   const root = render();
+
   await expect(settledEditors()).resolves.toBe(0);
+
   addBlock(0, "First.");
   await vi.waitFor(() => expect(editors()).toBe(1));
   addBlock(8, "Second.");
+
   await expect(settledEditors()).resolves.toBe(1);
+
   await unmount(root);
 });
 
 test("never mounts the editor after unmounting without a block", async () => {
   await unmount(render());
   addBlock(0, "First.");
+
   await expect(settledEditors()).resolves.toBe(0);
 });

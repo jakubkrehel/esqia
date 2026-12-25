@@ -6,8 +6,7 @@ export interface Op {
 }
 
 export type OpsResult =
-  | { ok: true; source: string }
-  | { ok: false; reason: string };
+  { ok: true; source: string } | { ok: false; reason: string };
 
 export function applyOps(source: string, ops: Op[]): OpsResult {
   const sorted = [...ops].sort((a, b) => b.start - a.start);
