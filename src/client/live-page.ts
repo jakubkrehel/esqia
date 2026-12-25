@@ -1,13 +1,8 @@
 import type { Editor } from "@tiptap/core";
 import type { BlockRange, Shown } from "../shared/ops";
-import {
-  fileBlocks,
-  hideBlock,
-  isHidden,
-  showBlock,
-  watchBlocks,
-} from "./blocks";
+import { fileBlocks, hideBlock, isHidden, showBlock } from "./blocks";
 import type { PageClosing, PageOpening, RunPage } from "./page";
+import { watchBlocks } from "./watch-blocks";
 
 export interface LivePages {
   closed: (page: LivePage) => void;

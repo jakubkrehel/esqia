@@ -1,7 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { ClientConfig } from "../shared/config";
 import { BlockControls } from "./block-controls";
-import { pageHasBlocks, watchBlocks } from "./blocks";
 import { Bubble } from "./bubble";
 import { slashItems } from "./commands";
 import { CORNERS } from "./corner-drag";
@@ -11,6 +10,7 @@ import type { Run } from "./run";
 import { INITIAL_SESSION, Session } from "./session";
 import { Slash } from "./slash";
 import { OUTLINE_COLORS, Toolbar } from "./toolbar";
+import { pageHasBlocks, watchBlocks } from "./watch-blocks";
 
 const MODES = ["read", "edit"] as const;
 type Mode = (typeof MODES)[number];

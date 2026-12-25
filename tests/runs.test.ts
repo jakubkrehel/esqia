@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { BlockType } from "../src/shared/markdown";
 import { type BlockRange, type Op, Path } from "../src/shared/ops";
 import { blockAhead, runAhead, runAround, splitRuns } from "../src/shared/runs";
-import { sourceBlocks } from "../src/shared/wrapper";
+import { sourceBlocks } from "../src/shared/source-blocks";
 
 const blocks = (
   [

@@ -2,7 +2,7 @@ import type { Root } from "mdast";
 import { parseMdx } from "../shared/markdown";
 import type { BlockRange, Path } from "../shared/ops";
 import { blockAhead, runAhead, runAround } from "../shared/runs";
-import { sourceBlocks } from "../shared/wrapper";
+import { sourceBlocks } from "../shared/source-blocks";
 import { type Block, fileBlocks, readBlock } from "./blocks";
 import type { Caret } from "./caret";
 import type { FileEdits } from "./file-edits";

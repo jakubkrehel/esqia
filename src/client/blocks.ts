@@ -1,7 +1,7 @@
 import { type BlockType, EDITABLE } from "../shared/markdown";
 import type { BlockRange, Intent } from "../shared/ops";
 import {
-  BLOCK_SELECTOR,
+  LIVE_SELECTOR,
   WRAPPER,
   type WrapperFields,
   wrapperAttributes,
@@ -10,8 +10,6 @@ import {
 export interface Block extends WrapperFields {
   el: HTMLElement;
 }
-
-const LIVE_SELECTOR = `${BLOCK_SELECTOR}:not([${WRAPPER.removed}])`;
 
 export function readBlock(el: HTMLElement): Block {
   return {
@@ -36,10 +34,6 @@ export function editableBlockAt(target: Element): Block | null {
 
 export function pageWrappers(): HTMLElement[] {
   return [...document.querySelectorAll<HTMLElement>(LIVE_SELECTOR)];
-}
-
-export function pageHasBlocks(): boolean {
-  return document.querySelector(LIVE_SELECTOR) !== null;
 }
 
 export function firstFile(): string | null {
@@ -91,45 +85,6 @@ export function moveIntent(block: Block, target: Block | null): Intent {
     range: rangeOf(block),
     target: target && rangeOf(readBlock(target.el)),
   };
-}
-
-function containsBlock(nodes: NodeList) {
-  for (const node of nodes) {
-    if (
-      node instanceof Element &&
-      (node.matches(BLOCK_SELECTOR) || node.querySelector(BLOCK_SELECTOR))
-    ) {
-      return true;
-    }
-  }
-  return false;
-}
-
-export function watchBlocks(onChange: () => void): () => void {
-  const observer = new MutationObserver((records) => {
-    for (const record of records) {
-      if (
-        record.type === "attributes" ||
-        containsBlock(record.addedNodes) ||
-        containsBlock(record.removedNodes)
-      ) {
-        onChange();
-        return;
-      }
-    }
-  });
-  observer.observe(document.body, {
-    attributeFilter: [
-      WRAPPER.version,
-      WRAPPER.start,
-      WRAPPER.file,
-      WRAPPER.removed,
-    ],
-    attributes: true,
-    childList: true,
-    subtree: true,
-  });
-  return () => observer.disconnect();
 }
 
 export function createWrapper(fields: WrapperFields, child: Node): HTMLElement {

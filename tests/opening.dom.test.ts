@@ -5,7 +5,7 @@ import { FileEdits } from "../src/client/file-edits";
 import { OpeningLocator } from "../src/client/opening";
 import { clientConfig } from "../src/shared/config";
 import * as markdown from "../src/shared/markdown";
-import { sourceBlocks } from "../src/shared/wrapper";
+import { sourceBlocks } from "../src/shared/source-blocks";
 
 const file = "page.mdx";
 const source = "First.\n\n<Demo />\n\nSecond.\n";

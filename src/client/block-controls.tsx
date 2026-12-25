@@ -1,7 +1,7 @@
 import { Menu } from "@base-ui/react/menu";
 import { useEffect, useRef, useState } from "react";
 import { WRAPPER } from "../shared/wrapper";
-import { type Block, fileBlocks, watchBlocks } from "./blocks";
+import { type Block, fileBlocks } from "./blocks";
 import type { SlashItem } from "./commands";
 import {
   dropTarget,
@@ -14,6 +14,7 @@ import {
   tagPosition,
 } from "./geometry";
 import { GripIcon, PlusIcon, TrashIcon } from "./icons";
+import { watchBlocks } from "./watch-blocks";
 
 const MODIFIERS = new Set(["Alt", "Control", "Meta", "Shift"]);
 const TYPING_PAUSE = 600;

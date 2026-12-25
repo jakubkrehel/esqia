@@ -1,12 +1,6 @@
 import { WRAPPER } from "../shared/wrapper";
 import { sidecar } from "./api";
-import {
-  type Block,
-  fileBlocks,
-  hideBlock,
-  showBlock,
-  watchBlocks,
-} from "./blocks";
+import { type Block, fileBlocks, hideBlock, showBlock } from "./blocks";
 import { LivePage, type LivePages } from "./live-page";
 import {
   type AppliedEdit,
@@ -16,6 +10,7 @@ import {
   type RunPage,
   trackRuns,
 } from "./page";
+import { watchBlocks } from "./watch-blocks";
 
 const STALLED_AFTER = 3000;
 
