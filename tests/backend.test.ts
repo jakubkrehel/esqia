@@ -73,12 +73,15 @@ describe.each(adapters)("the $name backend", ({ make }) => {
   it("reads a file with the hash that edits must match", async () => {
     const file = fresh();
     const read = await backend.source(file);
+
     expect(read.source).toBe(text);
+
     const written = await backend.edit(
       file,
       read.hash,
       replace("First.", "Second.")
     );
+
     expect(written.hash).not.toBe(read.hash);
     await expect(backend.changes()).resolves.toEqual(written.changes);
     await expect(backend.source(file)).resolves.toEqual({
@@ -91,6 +94,7 @@ describe.each(adapters)("the $name backend", ({ make }) => {
     const file = fresh();
     const { hash } = await backend.source(file);
     await backend.edit(file, hash, replace("First.", "Second."));
+
     await expect(
       backend.edit(file, hash, replace("Second.", "Third."))
     ).rejects.toBeInstanceOf(ConflictError);
@@ -99,6 +103,7 @@ describe.each(adapters)("the $name backend", ({ make }) => {
   it("rejects an edit whose expected text is gone as a conflict", async () => {
     const file = fresh();
     const { hash } = await backend.source(file);
+
     await expect(
       backend.edit(file, hash, replace("Other.", "Second."))
     ).rejects.toBeInstanceOf(ConflictError);
@@ -115,6 +120,7 @@ describe.each(adapters)("the $name backend", ({ make }) => {
     const file = fresh();
     const { hash } = await backend.source(file);
     const written = await backend.edit(file, hash, replace("First.", "First."));
+
     expect(written.hash).toBe(hash);
   });
 
@@ -123,8 +129,11 @@ describe.each(adapters)("the $name backend", ({ make }) => {
     const { hash } = await backend.source(file);
     await backend.edit(file, hash, replace("First.", "Second."));
     await backend.undo(file);
+
     expect((await backend.source(file)).source).toBe(text);
+
     await backend.redo(file);
+
     expect((await backend.source(file)).source).toBe("# Hello\n\nSecond.\n");
     await expect(backend.redo(file)).rejects.toThrow("Nothing to redo.");
   });
@@ -133,8 +142,11 @@ describe.each(adapters)("the $name backend", ({ make }) => {
     const file = fresh();
     const { hash } = await backend.source(file);
     await backend.edit(file, hash, replace("First.", "Second."));
+
     expect((await backend.changes()).files).toContain(file);
+
     const { reverted, skipped } = await backend.revert();
+
     expect(reverted).toContain(file);
     expect(skipped).toEqual([]);
     expect((await backend.source(file)).source).toBe(text);
@@ -169,10 +181,13 @@ describe.skipIf(process.getuid?.() === 0 || process.platform === "win32")(
         }
         const before = await backend.changes();
         chmodSync(target, 0o444);
+
         await expect(backend[action](file)).rejects.toThrow(/EACCES|EPERM/);
         await expect(backend.changes()).resolves.toEqual(before);
+
         chmodSync(target, 0o644);
         await backend[action](file);
+
         expect(readFileSync(target, "utf8")).toBe(expected);
       }
     );
@@ -187,9 +202,12 @@ test("keeps the original and allows retry after a partial write", async () => {
     yield "partial";
     throw new Error("disk full");
   }
+
   await expect(writeAtomic(target, interrupted())).rejects.toThrow("disk full");
   expect(readFileSync(target, "utf8")).toBe(text);
   await expect(fs.readdir(root)).resolves.toEqual(["test.mdx"]);
+
   await writeAtomic(target, "retry");
+
   expect(readFileSync(target, "utf8")).toBe("retry");
 });

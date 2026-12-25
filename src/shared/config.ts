@@ -1,4 +1,11 @@
-import type { Smartypants } from "./markdown";
+export type Smartypants =
+  | false
+  | {
+      dashes?: boolean | "oldschool" | "inverted";
+      ellipses?: boolean;
+      quotes?: boolean;
+      backticks?: boolean | "all";
+    };
 
 interface ToolbarMark {
   className: string;

@@ -41,6 +41,7 @@ describe("sidecar", () => {
       "/edit",
       json({ file, hash, intent: { kind: "replace", op } })
     );
+
     expect(ok.status).toBe(200);
     expect(readFileSync(path.join(root, file), "utf8")).toBe(
       "# Hello\n\nSecond.\n"
@@ -50,6 +51,7 @@ describe("sidecar", () => {
       "/edit",
       json({ file, hash, intent: { kind: "replace", op } })
     );
+
     expect(stale.status).toBe(409);
 
     expect((await call("/undo", json({ file }))).status).toBe(200);
@@ -90,8 +92,11 @@ describe("sidecar", () => {
         })
       );
     }
+
     expect((await (await call("/changes")).json()).files).toEqual([file]);
+
     const result = await (await call("/revert", { method: "POST" })).json();
+
     expect(result).toEqual({ reverted: [file], skipped: [] });
     expect(readFileSync(path.join(root, file), "utf8")).toBe(before);
     expect((await (await call("/changes")).json()).files).toEqual([]);
@@ -102,20 +107,25 @@ describe("sidecar", () => {
       headers: { origin: "http://localhost:3000" },
       method: "OPTIONS",
     });
+
     expect(local.headers.get("access-control-allow-origin")).toBe(
       "http://localhost:3000"
     );
+
     const network = await fetch(`${url}/edit`, {
       headers: { origin: "http://172.16.227.17:3000" },
       method: "OPTIONS",
     });
+
     expect(network.headers.get("access-control-allow-origin")).toBe(
       "http://172.16.227.17:3000"
     );
+
     const remote = await fetch(`${url}/edit`, {
       headers: { origin: "https://evil.example" },
       method: "OPTIONS",
     });
+
     expect(remote.headers.get("access-control-allow-origin")).toBeNull();
   });
 });

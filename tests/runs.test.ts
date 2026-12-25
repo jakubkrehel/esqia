@@ -61,6 +61,7 @@ describe("a run opened ahead of the page", () => {
   it("follows the text written above it", () => {
     const text = "First, longer.";
     const range = runAhead(through([edit(text)]), below, after(text), true);
+
     expect(textOf(written(text), range)).toBe("Second.\n\nThird.");
   });
 
@@ -70,12 +71,14 @@ describe("a run opened ahead of the page", () => {
       [{ end: 13, expected: "Firs", start: 9, text: "F" }]
     );
     const range = runAhead(path, below, after("F"), true);
+
     expect(textOf(written("F"), range)).toBe("Second.\n\nThird.");
   });
 
   it("follows a block added above it", () => {
     const text = "First.\n\nNew.";
     const range = runAhead(through([edit(text)]), below, after(text), true);
+
     expect(textOf(written(text), range)).toBe("Second.\n\nThird.");
   });
 
@@ -87,12 +90,14 @@ describe("a run opened ahead of the page", () => {
       after(text),
       false
     );
+
     expect(textOf(written(text), range)).toBe("<Demo />");
   });
 
   it("waits when the write made its run longer", () => {
     const source = "First.\n\n<Demo />\n\nSecond.\n";
     const insert: Op = { end: 16, expected: "", start: 16, text: "\n\nNew." };
+
     expect(
       runAhead(
         through([insert]),
@@ -119,11 +124,13 @@ describe("a run opened ahead of the page", () => {
     const second = rendered[3];
     const found =
       second && blockAhead(through([edit(text)]), second, after(text));
+
     expect(textOf(written(text), found ?? null)).toBe("Second.");
   });
 
   it("loses a clicked block the write rewrote", () => {
     const first = rendered[1];
+
     expect(
       first && blockAhead(through([edit("Firs")]), first, after("Firs"))
     ).toBeNull();

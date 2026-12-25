@@ -82,6 +82,7 @@ afterEach(() => {
 describe("run edits", () => {
   it("skips a write when the text is unchanged", async () => {
     const { applied, close, closed, file } = setup();
+
     await expect(close()).resolves.toBe(true);
     expect(applied).toHaveLength(0);
     expect(closed).toEqual([
@@ -97,6 +98,7 @@ describe("run edits", () => {
     await vi.advanceTimersByTimeAsync(800);
     type("Short.");
     await close();
+
     await expect(file()).resolves.toBe("# Title\n\nShort.\n\nSecond.\n");
     expect(applied.map((edit) => edit.run)).toEqual([
       { page, range: { end: 22, start: 9 } },
@@ -112,6 +114,7 @@ describe("run edits", () => {
     type("Fir");
     type("Firm.");
     await vi.advanceTimersByTimeAsync(800);
+
     await expect(file()).resolves.toBe("# Title\n\nFirm.\n\nSecond.\n");
   });
 
@@ -120,11 +123,13 @@ describe("run edits", () => {
     const typing = setup();
     typing.type("");
     await vi.advanceTimersByTimeAsync(800);
+
     await expect(typing.file()).resolves.toBe("# Title\n\n\n\nSecond.\n");
 
     const closing = setup();
     closing.type("");
     await closing.close();
+
     await expect(closing.file()).resolves.toBe("# Title\n\nSecond.\n");
     expect(closing.applied[0]?.run?.range).toEqual({ end: 9, start: 9 });
   });
@@ -136,6 +141,7 @@ describe("run edits", () => {
     });
     type("Inserted.");
     await close();
+
     await expect(file()).resolves.toBe(
       "# Title\n\nFirst.\n\nInserted.\n\nSecond.\n"
     );
@@ -150,6 +156,7 @@ describe("run edits", () => {
     });
     type("Changed.");
     await close();
+
     expect(failures).toEqual([]);
     expect(closed[0]).toMatchObject({ discard: false, wrote: true });
     await expect(file()).resolves.toBe(
@@ -168,6 +175,7 @@ describe("run edits", () => {
     await vi.advanceTimersByTimeAsync(800);
     type("Changed again.");
     await close();
+
     expect(failures).toHaveLength(1);
     expect(closed[0]).toMatchObject({ discard: true, wrote: false });
     await expect(file()).resolves.toBe("# Title\n\nRewritten.\n\nSecond.\n");
@@ -180,6 +188,7 @@ describe("reading a file the page is behind", () => {
   it("is not ahead when the page is current", async () => {
     const { edits } = setup();
     const { path } = await edits.read("a.mdx", "initial");
+
     expect(path?.ahead).toBe(false);
     expect(path?.map(second)).toEqual(second);
   });
@@ -194,12 +203,15 @@ describe("reading a file the page is behind", () => {
     await close();
     const last = applied[1]?.hash ?? "";
     const { path } = await edits.read("a.mdx", "initial");
+
     expect(path?.along(second)).toEqual([
       { range: second, version: "initial" },
       { range: { end: 31, start: 24 }, version: middle },
       { range: second, version: last },
     ]);
+
     const later = await edits.read("a.mdx", middle);
+
     expect(later.path?.along({ end: 31, start: 24 })).toEqual([
       { range: { end: 31, start: 24 }, version: middle },
       { range: second, version: last },
@@ -210,6 +222,7 @@ describe("reading a file the page is behind", () => {
     const { close, edits, type } = setup();
     type("Changed.");
     await close();
+
     await expect(edits.read("a.mdx", "elsewhere")).resolves.toMatchObject({
       path: null,
     });
@@ -248,6 +261,7 @@ describe("a path after the file went back to an earlier version", () => {
     await backend.undo("a.mdx");
     await first("Again.");
     const { path } = await edits.read("a.mdx", source);
+
     expect(path?.along(second)).toHaveLength(2);
     expect(path?.map(second)).toEqual(second);
   });
@@ -270,6 +284,7 @@ test("redoes the most recent undo across files after reload", async () => {
   resumed.load();
   await vi.waitFor(() => expect(resumed.getSnapshot().redoable).toBe(true));
   await resumed.redo();
+
   expect((await backend.source("a.mdx")).source).toContain("Edited.");
   expect((await backend.source("b.mdx")).source).toBe(source);
 });
@@ -294,5 +309,6 @@ test("refreshes history when a running sidecar omits mutation changes", async ()
   await vi.waitFor(() => expect(session.getSnapshot().redoable).toBe(true));
   await session.redo();
   await vi.waitFor(() => expect(session.getSnapshot().undoable).toBe(true));
+
   expect(session.getSnapshot().notice).toBeNull();
 });
