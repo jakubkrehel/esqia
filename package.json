@@ -41,6 +41,7 @@
     "build": "tsdown",
     "build:web": "pnpm --filter web build",
     "check": "pnpm lint && biome check --error-on-warnings .",
+    "check:mdx": "vitest run tests/mdx.test.ts",
     "dev": "pnpm run \"/^dev:/\"",
     "dev:lib": "tsdown --watch src --no-clean",
     "dev:web": "pnpm --filter web dev",
@@ -81,6 +82,7 @@
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
     "@interfere/landmines": "0.5.0",
+    "@mdx-js/mdx": "3.1.1",
     "@types/mdast": "^4.0.4",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",

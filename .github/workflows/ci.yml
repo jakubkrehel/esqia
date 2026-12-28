@@ -26,5 +26,6 @@ jobs:
         env:
           CENTRAL_LICENSE_KEY: ${{ secrets.CENTRAL_LICENSE_KEY }}
       - run: pnpm check
+      - run: pnpm check:mdx
       - run: pnpm test
       - run: pnpm typecheck
