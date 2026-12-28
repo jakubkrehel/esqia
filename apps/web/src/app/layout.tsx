@@ -3,9 +3,8 @@ import { Analytics } from "@vercel/analytics/next";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
-import { inter, libreBaskerville, paperMono } from "./fonts";
+import { berkeleyMono } from "./fonts";
 import "@/styles/globals.css";
-import { cn } from "@/lib/utils";
 
 const domain = "https://esqia.jakub.kr";
 const siteName = "Esqia";
@@ -17,7 +16,7 @@ const SITE_OG_IMAGE = "/og.png";
 export const viewport = {
   initialScale: 1,
   themeColor: [
-    { color: "#ffffff", media: "(prefers-color-scheme: light)" },
+    { color: "#fcfcfc", media: "(prefers-color-scheme: light)" },
     { color: "#101010", media: "(prefers-color-scheme: dark)" },
   ],
   width: "device-width",
@@ -66,14 +65,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html className={inter.variable} lang="en">
-      <body
-        className={cn(
-          libreBaskerville.variable,
-          paperMono.variable,
-          "bg-gray-background font-sans text-base text-ink-primary antialiased"
-        )}
-      >
+    <html className={berkeleyMono.variable} lang="en">
+      <body className="bg-gray-background font-mono text-base text-ink-primary antialiased">
         <InterfereProvider>{children}</InterfereProvider>
         <Analytics />
       </body>

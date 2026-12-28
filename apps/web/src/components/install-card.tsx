@@ -1,12 +1,7 @@
 "use client";
 
-import { IconClaudeai } from "central-icons/IconClaudeai";
-import { IconGithub } from "central-icons/IconGithub";
-import { IconNpm } from "central-icons/IconNpm";
-import { IconOpenaiCodex } from "central-icons/IconOpenaiCodex";
-import { Fragment, useState } from "react";
+import { useState } from "react";
 import CopyButton from "@/components/ui/copy-button";
-import { cn } from "@/lib/utils";
 
 const COMMANDS = {
   npm: "npm install -D esqia",
@@ -30,136 +25,52 @@ const PROMPT = [
   "Esqia edits the MDX that `@next/mdx` renders. If this project does not use it, say so instead of adding it. Change nothing else, and finish by telling me to run the dev server and press ⌘⌥E on a page with MDX content.",
 ].join("\n");
 
-const AGENTS = [
-  { Icon: IconClaudeai, name: "Claude" },
-  { Icon: IconOpenaiCodex, name: "Codex" },
-];
-
-const PROGRAM_COLOR = "text-syntax-program";
-const ARG_COLOR = "text-syntax-argument";
-
-const LINKS = [
-  {
-    href: "https://github.com/jakubkrehel/esqia",
-    Icon: IconGithub,
-    label: "GitHub",
-  },
-  {
-    href: "https://www.npmjs.com/package/esqia",
-    Icon: IconNpm,
-    label: "npm",
-  },
-];
-
-function ManagerSwitch({
-  onChange,
-  value,
-}: {
-  onChange: (manager: Manager) => void;
-  value: Manager;
-}) {
-  return (
-    <div
-      aria-label="Package manager"
-      className="relative grid h-11 select-none sm:flex-1 grid-cols-4 rounded-xl bg-preview-bg p-1 shadow-custom"
-      role="radiogroup"
-    >
-      <span
-        aria-hidden="true"
-        className="absolute inset-y-1 inset-s-1 w-[calc((100%-0.5rem)/4)] rounded-lg bg-subtle shadow-custom transition-transform duration-300 ease-standard"
-        style={{ translate: `${MANAGERS.indexOf(value) * 100}% 0` }}
-      />
-      {MANAGERS.map((manager) => (
-        <label
-          className={cn(
-            "interactive relative flex cursor-pointer items-center justify-center rounded-lg font-medium text-sm has-focus-visible:outline-2 has-focus-visible:outline-ink-secondary hover-hover:hover:text-ink-primary",
-            manager === value ? "text-ink-primary" : "text-ink-secondary"
-          )}
-          key={manager}
-        >
-          <input
-            checked={manager === value}
-            className="sr-only"
-            name="manager"
-            onChange={() => onChange(manager)}
-            type="radio"
-            value={manager}
-          />
-          {manager}
-        </label>
-      ))}
-    </div>
-  );
-}
-
 export default function InstallCard() {
   const [manager, setManager] = useState<Manager>("npm");
   const command = COMMANDS[manager];
-  const [program, ...args] = command.split(" ");
 
   return (
-    <div className="mb-6 flex w-full flex-col gap-1 rounded-2xl p-1 shadow-custom">
-      <div className="flex w-full flex-col-reverse gap-1 sm:flex-row">
-        <ManagerSwitch onChange={setManager} value={manager} />
-        <div className="flex gap-1 sm:flex-1">
-          {LINKS.map(({ href, Icon, label }) => (
-            <a
-              className="interactive flex h-11 flex-1 select-none items-center justify-center gap-1.5 rounded-xl bg-preview-bg px-5 font-medium text-ink-primary shadow-custom hover-hover:hover:bg-subtle"
-              href={href}
-              key={label}
-              rel="noopener"
-              target="_blank"
-            >
-              <Icon className="size-5 text-ink-secondary" mode="raw" />
-              {label}
-            </a>
+    <section className="mt-9 text-small leading-5.5 sm:mt-10 sm:text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="section-heading">Install</h2>
+        <div
+          aria-label="Package manager"
+          className="-me-[1ch] flex gap-0.75 sm:gap-2"
+          role="radiogroup"
+        >
+          {MANAGERS.map((name) => (
+            <label className="manager" key={name}>
+              <input
+                checked={manager === name}
+                className="sr-only"
+                name="manager"
+                onChange={() => setManager(name)}
+                type="radio"
+                value={name}
+              />
+              {name}
+            </label>
           ))}
         </div>
       </div>
-      <div className="flex h-11 items-center gap-2 overflow-hidden rounded-xl bg-preview-bg pe-1 ps-4 shadow-custom">
-        <code className="flex-1 truncate bg-transparent font-mono text-sm">
-          <span className={PROGRAM_COLOR}>{program}</span>
-          <span className={ARG_COLOR}> {args.join(" ")}</span>
+      <div className="mt-3 flex items-center justify-between gap-2 border border-preview-border bg-preview-bg px-3 py-2 sm:px-3.5">
+        <code>
+          <span
+            aria-hidden="true"
+            className="me-0.5 select-none text-ink-secondary"
+          >
+            $
+          </span>{" "}
+          {command}
         </code>
-        <CopyButton
-          key={command}
-          label="Copy command"
-          size="md"
-          text={command}
-        />
+        <CopyButton key={command} label="Copy command" text={command} />
       </div>
-      <div className="flex h-11 items-center gap-2 overflow-hidden rounded-xl bg-preview-bg pe-1 ps-4 shadow-custom">
-        <span className="flex-1 truncate font-mono text-ink-secondary text-sm">
-          <span className="sm:hidden">
-            or install with an
-            {AGENTS.map(({ Icon, name }) => (
-              <Icon
-                className="mb-0.5 ms-1.5 inline-block size-4 text-ink-primary"
-                key={name}
-                mode="raw"
-              />
-            ))}{" "}
-            agent.
-          </span>
-          <span className="max-sm:hidden">
-            or install with{" "}
-            {AGENTS.map(({ Icon, name }, index) => (
-              <Fragment key={name}>
-                {index > 0 && ", "}
-                <span className="whitespace-nowrap font-medium text-ink-primary">
-                  <Icon
-                    className="me-1 mb-0.5 inline-block size-4"
-                    mode="raw"
-                  />
-                  {name}
-                </span>
-              </Fragment>
-            ))}{" "}
-            and other agents.
-          </span>
-        </span>
-        <CopyButton label="Copy prompt" size="md" text={PROMPT} />
+      <div className="mt-2.25 flex items-center justify-between gap-2 text-ink-secondary max-[375px]:text-xs">
+        Using Claude or Codex?
+        <CopyButton label="Copy prompt" text={PROMPT}>
+          Copy prompt
+        </CopyButton>
       </div>
-    </div>
+    </section>
   );
 }

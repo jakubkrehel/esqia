@@ -1,18 +1,66 @@
 @layer components {
-  .preview-card,
+  .section-heading {
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.625rem;
+    letter-spacing: -0.015em;
+
+    @media (width >= 40rem) {
+      font-size: 1.0625rem;
+    }
+  }
+
+  .bracket-action,
+  .manager {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2rem;
+    color: var(--color-gray-1200);
+    white-space: nowrap;
+    cursor: pointer;
+
+    &::before {
+      content: "[" / "";
+    }
+
+    &::after {
+      content: "]" / "";
+    }
+
+    @media (hover: hover) {
+      &:hover {
+        text-decoration: underline;
+        text-underline-offset: 0.25rem;
+      }
+    }
+  }
+
+  .bracket-action::before,
+  .bracket-action::after {
+    color: var(--color-gray-1100);
+  }
+
+  .manager {
+    user-select: none;
+
+    &:has(:focus-visible) {
+      @apply focus-ring;
+    }
+
+    &:not(:has(:checked)) {
+      color: var(--color-gray-1100);
+
+      &::before,
+      &::after {
+        visibility: hidden;
+      }
+    }
+  }
+
   .preview-code {
     width: 100%;
     background-color: var(--color-preview-bg);
-    border-radius: 1rem;
-    box-shadow: var(--shadow-custom);
-  }
-
-  .preview-card {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    overflow: hidden;
+    border: 1px solid var(--color-preview-border);
   }
 
   p:has(> [data-media]),
@@ -30,14 +78,6 @@
   [data-esqia-file]:has(+ [data-esqia-file] > [data-media-block])
     > [data-media-block] {
     margin-bottom: 0;
-  }
-
-  .graphic-frame {
-    container-type: inline-size;
-  }
-
-  .graphic-stage {
-    scale: tan(atan2(100cqw, 592px));
   }
 
   .graphic-caret {

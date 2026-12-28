@@ -4,6 +4,7 @@ import { source } from "../source";
 export const dynamic = "force-static";
 
 const prose = source
+  .replaceAll("<EditShortcut />", "`⌘⌥E`")
   .replace(/^<[A-Z]\w*[^>]*\/>\n+/gm, "")
   .replace(/<[A-Z]\w*[^>]*\/>/g, "")
   .trim();

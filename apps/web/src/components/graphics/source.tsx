@@ -1,41 +1,77 @@
-import { Caret, Chip } from "./parts";
+"use client";
+
+import { useRef, useState } from "react";
+import { Caret } from "./parts";
+
+const EXAMPLE = "Make this page yours.";
+
+function selectSentence(input: HTMLInputElement | null) {
+  input?.focus();
+  input?.select();
+}
 
 export default function Source() {
+  const [sentence, setSentence] = useState(EXAMPLE);
+  const [editing, setEditing] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
+
+  function finish() {
+    setSentence(sentence.trim() || EXAMPLE);
+    setEditing(false);
+    toggle.current?.focus();
+  }
+
   return (
     <div
-      aria-hidden="true"
-      className="w-full select-none rounded-2xl bg-preview-bg p-1 shadow-custom"
+      className="grid w-full grid-cols-1 border border-preview-border bg-preview-bg sm:grid-cols-2"
       data-media-block=""
     >
-      <div className="grid overflow-hidden rounded-xl bg-preview-bg shadow-custom sm:aspect-2/1 sm:grid-cols-2">
-        <div className="flex flex-col gap-5 bg-raised p-6 sm:px-8 sm:pt-20 sm:pb-0">
-          <Chip>content.mdx</Chip>
-          <div className="flex flex-col gap-3.5 font-mono text-ink-secondary text-small leading-6">
-            <pre>
-              <span className="text-ink-decorative">## </span>
-              <span className="text-ink-primary">How It Works</span>
-            </pre>
-            <pre>
-              Click into **any** markdown
-              {"\n"}
-              on the page and edit it.
-            </pre>
-          </div>
+      <figure className="min-w-0 px-3.5 pt-1.5 sm:px-4 sm:pt-1.75">
+        <figcaption className="flex h-8 items-center justify-between text-ink-secondary text-small">
+          localhost:3000
+          <button
+            className="bracket-action text-small"
+            onClick={editing ? finish : () => setEditing(true)}
+            ref={toggle}
+            type="button"
+          >
+            {editing ? "Done" : "Edit"}
+          </button>
+        </figcaption>
+        <div className="flex min-h-15.5 items-center pt-3 pb-5 text-base leading-6 sm:min-h-22.5 sm:pt-4 sm:pb-7">
+          {editing ? (
+            <input
+              aria-label="Example sentence"
+              className="w-full min-w-0 bg-subtle caret-accent"
+              onChange={(event) => setSentence(event.target.value)}
+              onKeyDown={(event) => {
+                if (
+                  !event.nativeEvent.isComposing &&
+                  (event.key === "Enter" || event.key === "Escape")
+                ) {
+                  event.preventDefault();
+                  finish();
+                }
+              }}
+              ref={selectSentence}
+              value={sentence}
+            />
+          ) : (
+            <span className="wrap-anywhere whitespace-pre-wrap">
+              {sentence}
+              <Caret />
+            </span>
+          )}
         </div>
-        <div className="flex flex-col gap-5 border-line border-t p-6 sm:border-t-0 sm:border-s sm:px-8 sm:pt-20 sm:pb-0">
-          <Chip>localhost:3000</Chip>
-          <div className="flex flex-col gap-2">
-            <p className="font-demibold font-text text-ink-primary text-xl">
-              How It Works
-            </p>
-            <p className="text-pretty font-text text-body text-text-paragraph">
-              Click into{" "}
-              <strong className="font-medium text-ink-primary">any</strong>
-              <Caret /> markdown on the page and edit it.
-            </p>
-          </div>
+      </figure>
+      <figure className="min-w-0 border-preview-border border-t bg-subtle px-3.5 pt-1.5 text-ink-secondary sm:border-t-0 sm:border-s sm:px-4 sm:pt-1.75">
+        <figcaption className="flex h-8 items-center text-small">
+          content.mdx
+        </figcaption>
+        <div className="flex min-h-15.5 items-center pt-3 pb-5 text-sm leading-6 sm:min-h-22.5 sm:pt-4 sm:pb-7">
+          <code className="wrap-anywhere whitespace-pre-wrap">{sentence}</code>
         </div>
-      </div>
+      </figure>
     </div>
   );
 }

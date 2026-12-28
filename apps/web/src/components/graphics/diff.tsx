@@ -1,4 +1,3 @@
-import { IconCodeLarge } from "central-icons/IconCodeLarge";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
@@ -30,7 +29,7 @@ function Line({
       />
       <span
         className={cn(
-          "me-4 w-8 text-end text-ink-decorative",
+          "me-3 w-6 text-end text-ink-secondary sm:me-4 sm:w-8",
           kind === "added" && "text-diff-added",
           kind === "removed" && "text-diff-removed"
         )}
@@ -49,41 +48,26 @@ export default function Diff() {
       className="preview-code select-none overflow-hidden"
       data-media-block=""
     >
-      <figcaption className="mx-1 mt-1 flex items-center justify-between rounded-xl bg-raised py-2 pe-3 ps-3 shadow-custom">
-        <span className="flex items-center gap-2">
-          <IconCodeLarge className="size-4 text-ink-tertiary" mode="raw" />
-          <span className="font-mono text-ink-secondary text-small">
-            content.mdx
-          </span>
-        </span>
-        <span className="flex gap-2 font-mono text-small">
-          <span className="text-diff-removed">-1</span>
+      <figcaption className="flex items-center justify-between gap-2 border-preview-border border-b px-4 py-3 text-small text-ink-secondary">
+        content.mdx
+        <span className="flex gap-2">
+          <span className="text-diff-removed">−1</span>
           <span className="text-diff-added">+1</span>
         </span>
       </figcaption>
-      <pre className="scrollbar-thin overflow-x-auto overscroll-x-contain py-3 font-mono text-ink-secondary text-small leading-6 [scrollbar-color:var(--color-gray-600)_transparent] [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-scrollbar [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar]:h-1">
+      <pre className="scrollbar-thin overflow-x-auto overscroll-x-contain py-3 font-mono text-ink-secondary text-small leading-6 [scrollbar-color:var(--color-gray-600)_transparent]">
         <span className="grid w-max min-w-full">
-          <Line number={1}>## How It Works</Line>
+          <Line number={1}>Make this page yours.</Line>
           <Line number={2} />
-          <Line number={3}>
-            Click into any markdown on the page and edit it.
+          <Line kind="removed" number={3}>
+            Drag a block to move it.
+          </Line>
+          <Line kind="added" number={3}>
+            Drag <span className="bg-diff-added-mark">any</span> block to move
+            it.
           </Line>
           <Line number={4} />
-          <Line kind="removed" number={5}>
-            Drag any block to move it.
-          </Line>
-          <Line kind="added" number={5}>
-            Drag any block to move it
-            <span className="rounded-sm bg-diff-added-mark">
-              , including examples
-            </span>
-            .
-          </Line>
-          <Line number={6} />
-          <Line number={7}>
-            Select text to apply **bold**, *italic* or `code`.
-          </Line>
-          <Line number={8} />
+          <Line number={5}>{"<Demo />"}</Line>
         </span>
       </pre>
     </figure>

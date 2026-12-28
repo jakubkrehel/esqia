@@ -3,7 +3,9 @@ export const NEXT_CONFIG = `import { withEsqia } from "esqia/next";
 const withMDX = createMDX({
   options: {
     remarkPlugins: [
-      ...(process.env.NODE_ENV === "development" ? ["esqia/remark"] : []),
+      ...(process.env.NODE_ENV === "development"
+        ? ["esqia/remark"]
+        : []),
     ],
   },
 });

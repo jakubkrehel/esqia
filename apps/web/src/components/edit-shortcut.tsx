@@ -1,7 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { EsqiaMarkIcon } from "@/components/icons";
+import Keys from "@/components/keys";
 
 const ABOVE_TOOLBAR = 2_147_483_647;
 
@@ -42,28 +41,34 @@ function point(button: HTMLButtonElement) {
   }
 }
 
-export default function ClickHere({ children }: { children: ReactNode }) {
+export default function EditShortcut() {
+  const keys = <Keys keys={["⌘", "⌥", "E"]} />;
   return (
-    <button
-      className="article-underline cursor-pointer whitespace-nowrap"
-      onClick={(event) => point(event.currentTarget)}
-      type="button"
-    >
-      <EsqiaMarkIcon className="me-1 mb-0.5 inline-block h-3 w-4.25" />
-      {children}
-      <span
-        aria-hidden="true"
-        className="pointer-events-none fixed"
-        data-rings=""
-        style={{ zIndex: ABOVE_TOOLBAR }}
-      >
-        {[0, 1, 2].map((index) => (
-          <span
-            className="absolute inset-0 rounded-full border-2 border-ink-primary opacity-0"
-            key={index}
-          />
-        ))}
+    <span>
+      <span className="pointer-fine:hidden">
+        <span className="inline-flex gap-0.75">{keys}</span> on desktop
       </span>
-    </button>
+      <button
+        className="hidden gap-0.75 pointer-fine:inline-flex"
+        onClick={(event) => point(event.currentTarget)}
+        title="Locate the edit button"
+        type="button"
+      >
+        {keys}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none fixed"
+          data-rings=""
+          style={{ zIndex: ABOVE_TOOLBAR }}
+        >
+          {[0, 1, 2].map((index) => (
+            <span
+              className="absolute inset-0 rounded-full border-2 border-ink-primary opacity-0"
+              key={index}
+            />
+          ))}
+        </span>
+      </button>
+    </span>
   );
 }

@@ -3,11 +3,11 @@ import Keys from "@/components/keys";
 const SHORTCUTS = [
   {
     keys: ["⌘", "⌥", "E"],
-    label: "Switch between reading and editing",
+    label: "Toggle edit mode",
   },
   {
     keys: ["Esc"],
-    label: "Save / Exit edit mode",
+    label: "Save and exit",
   },
   {
     keys: ["/"],
@@ -23,26 +23,27 @@ const SHORTCUTS = [
   },
   {
     keys: ["⌘", "Z"],
-    label: "Undo the last change inside the editor",
+    label: "Undo the last change",
   },
   {
     keys: ["⌘", "⇧", "Z"],
-    label: "Redo the latest undo",
+    label: "Redo the last change",
   },
 ];
 
 export default function Shortcuts() {
   return (
     <>
-      <h2 className="mt-16 mb-4 font-demibold font-text text-ink-primary text-xl sm:mt-24">
-        Keyboard Shortcuts
+      <h2 className="section-heading mt-12 mb-3 sm:mt-16">
+        Keyboard shortcuts
       </h2>
-      <dl className="flex flex-col gap-4 font-text text-body text-text-paragraph">
+      <dl className="flex flex-col gap-3 text-small text-text-paragraph sm:text-sm">
         {SHORTCUTS.map(({ keys, label }) => (
           <div className="flex items-center gap-3" key={label}>
-            <dt className="text-pretty">{label}</dt>
-            <span aria-hidden="true" className="h-px flex-1 bg-emphasis" />
-            <dd className="flex flex-none items-center gap-1">
+            <dt className="flex flex-1 items-center gap-3 after:flex-1 after:border-preview-border after:border-t after:border-dotted">
+              {label}
+            </dt>
+            <dd className="flex flex-none items-center gap-0.75">
               <Keys keys={keys} />
             </dd>
           </div>

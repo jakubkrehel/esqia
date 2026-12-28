@@ -1,15 +1,11 @@
 import pierreDarkVibrant from "@pierre/theme/pierre-dark-vibrant";
 import pierreLightVibrant from "@pierre/theme/pierre-light-vibrant";
-import { IconReact } from "central-icons/IconReact";
-import { IconTypescript } from "central-icons/IconTypescript";
-import { IconCodeMedium } from "central-icons-outlined/IconCodeMedium";
 import { Fragment, type ReactNode } from "react";
 import {
   type BundledLanguage,
   codeToTokens,
   type ThemeRegistration,
 } from "shiki";
-import { NextIcon } from "@/components/icons";
 import CopyButton from "@/components/ui/copy-button";
 import {
   LAYOUT,
@@ -51,17 +47,12 @@ async function CodeBlock({
 
   return (
     <figure className="preview-code my-6 overflow-hidden">
-      <figcaption className="mx-1 mt-1 flex items-center justify-between gap-2 rounded-xl bg-raised py-1.5 shadow-custom pe-1.5 ps-3">
-        <span className="flex min-w-0 items-center gap-2">
-          <LanguageIcon lang={lang} title={title} />
-          <span className="truncate font-mono text-small text-ink-secondary">
-            {title}
-          </span>
-        </span>
-        <CopyButton duration={2000} label="Copy code" size="sm" text={code} />
+      <figcaption className="flex items-center justify-between gap-2 border-preview-border border-b px-4 py-1.5 text-small">
+        <span className="truncate text-ink-secondary">{title}</span>
+        <CopyButton duration={2000} label="Copy code" text={code} />
       </figcaption>
-      <pre className="tab-size-4 scrollbar-thin overflow-x-auto overscroll-x-contain p-3 font-mono text-small [scrollbar-color:var(--color-gray-600)_transparent] **:font-mono [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-scrollbar [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar]:h-1">
-        <code data-theme="">
+      <pre className="tab-size-4 wrap-anywhere whitespace-pre-wrap p-4 text-xs leading-5.5 sm:text-small">
+        <code className="font-mono" data-theme="">
           {tokens.map((line, index) => (
             <Fragment key={index}>
               {index > 0 && "\n"}
@@ -80,36 +71,9 @@ async function CodeBlock({
   );
 }
 
-function LanguageIcon({ lang, title }: { lang: string; title: string }) {
-  if (title.startsWith("next.config")) {
-    return <NextIcon className="size-4 shrink-0 text-ink-primary" />;
-  }
-  if (lang === "tsx") {
-    return <IconReact className="size-4 shrink-0 text-react" mode="raw" />;
-  }
-  if (lang === "ts") {
-    return (
-      <IconTypescript className="size-4 shrink-0 text-typescript" mode="raw" />
-    );
-  }
-  return (
-    <IconCodeMedium className="size-4 shrink-0 text-ink-tertiary" mode="raw" />
-  );
-}
-
-function Heading({ children }: { children: ReactNode }) {
-  return (
-    <h2 className="mt-16 mb-4 text-balance font-demibold font-text text-ink-primary text-xl sm:mt-24">
-      {children}
-    </h2>
-  );
-}
-
 function Paragraph({ children }: { children: ReactNode }) {
   return (
-    <p className="text-pretty font-text text-body text-text-paragraph">
-      {children}
-    </p>
+    <p className="text-pretty text-body text-text-paragraph">{children}</p>
   );
 }
 
@@ -120,7 +84,7 @@ function InlineCode({ children }: { children: ReactNode }) {
 export default function Docs() {
   return (
     <>
-      <Heading>Setup</Heading>
+      <h2 className="section-heading mt-12 mb-3 sm:mt-16">Setup</h2>
       <Paragraph>
         Add <InlineCode>esqia/remark</InlineCode> after your other remark
         plugins and wrap your Next.js config with{" "}

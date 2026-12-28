@@ -1,9 +1,11 @@
-import { Frame } from "./parts";
-
 export default function Pixels() {
   return (
-    <Frame nested>
-      <svg className="size-full" viewBox="0 0 584 292">
+    <div
+      aria-hidden="true"
+      className="preview-code select-none"
+      data-media-block=""
+    >
+      <svg className="block w-full" viewBox="0 0 584 292">
         <defs>
           <pattern
             height="24"
@@ -13,7 +15,7 @@ export default function Pixels() {
             x="-6"
             y="-8"
           >
-            <rect className="fill-line-faint/30" height="20" width="20" />
+            <rect className="fill-line-faint" height="20" width="20" />
           </pattern>
         </defs>
         <rect fill="url(#pixel-grid)" height="292" width="584" />
@@ -37,6 +39,6 @@ export default function Pixels() {
           ))}
         </g>
       </svg>
-    </Frame>
+    </div>
   );
 }

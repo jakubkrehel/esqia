@@ -14,12 +14,12 @@ export function MDXBlockImage({
   alt = "",
   width,
   height,
-  sizes = "(min-width: 688px) 592px, calc(100vw - 48px)",
+  sizes = "(min-width: 616px) 576px, calc(100vw - 40px)",
   ...rest
 }: MDXImageProps) {
   return (
     <span
-      className="relative block w-full select-none overflow-hidden rounded-2xl border-overlay"
+      className="relative block w-full select-none overflow-hidden border border-preview-border"
       data-media=""
     >
       <NextImage

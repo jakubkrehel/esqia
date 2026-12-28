@@ -1,5 +1,6 @@
 import type { MDXComponents } from "mdx/types";
 import type { ComponentProps } from "react";
+import EditShortcut from "@/components/edit-shortcut";
 import Diff from "@/components/graphics/diff";
 import Pixels from "@/components/graphics/pixels";
 import Source from "@/components/graphics/source";
@@ -20,9 +21,10 @@ const components: MDXComponents = {
   ),
   code: Code,
   Diff,
+  EditShortcut,
   figcaption: (props) => (
     <figcaption
-      className="border-line-faint border-b px-4 py-2.5 font-text text-ink-secondary text-sm"
+      className="border-preview-border border-b px-4 py-2.5 text-ink-secondary text-sm"
       {...props}
     />
   ),
@@ -30,24 +32,18 @@ const components: MDXComponents = {
     <figure className="my-6 preview-code overflow-hidden" {...props} />
   ),
   h1: ({ children, ...props }) => (
-    <h1
-      className="mb-5 font-demibold font-text text-body text-ink-primary"
-      {...props}
-    >
+    <h1 className="section-heading mb-4" {...props}>
       {children}
     </h1>
   ),
   h2: ({ children, ...props }) => (
-    <h2
-      className="mt-16 mb-4 font-demibold font-text text-ink-primary text-xl sm:mt-24"
-      {...props}
-    >
+    <h2 className="section-heading mt-9 mb-3.25 sm:mt-12" {...props}>
       {children}
     </h2>
   ),
   img: MDXBlockImage,
   li: (props) => (
-    <li className="ps-2 font-text text-body text-text-paragraph" {...props} />
+    <li className="ps-2 text-body text-text-paragraph" {...props} />
   ),
   ol: (props) => (
     <ol
@@ -59,7 +55,7 @@ const components: MDXComponents = {
   Point,
   p: (props) => (
     <p
-      className="relative font-text text-body text-pretty text-text-paragraph has-[>[data-point]]:my-2 has-[>[data-point]]:leading-6.5 has-[>[data-point]]:rounded-7 has-[>[data-point]]:ps-10"
+      className="relative text-body text-pretty text-text-paragraph has-[>[data-point]]:my-1.5 has-[>[data-point]]:ps-8.5"
       {...props}
     />
   ),
@@ -71,7 +67,7 @@ const components: MDXComponents = {
   ),
   Source,
   strong: (props) => (
-    <strong className="font-medium text-ink-primary" {...props} />
+    <strong className="font-bold text-ink-primary" {...props} />
   ),
   ul: (props) => (
     <ul
