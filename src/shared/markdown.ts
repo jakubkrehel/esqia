@@ -10,6 +10,7 @@ import type {
 } from "mdast";
 import { mdxToMarkdown } from "mdast-util-mdx";
 import { type Handle, type Options, toMarkdown } from "mdast-util-to-markdown";
+import remarkGfm from "remark-gfm";
 import remarkMdx from "remark-mdx";
 import remarkParse from "remark-parse";
 import remarkSmartypants from "remark-smartypants";
@@ -29,10 +30,28 @@ export const EDITABLE: ReadonlySet<BlockType> = new Set([
   "spacer",
 ]);
 
-const parser = unified().use(remarkParse).use(remarkMdx);
+export type Format = "md" | "mdx";
 
-export function parseMdx(source: string): Root {
-  return parser.parse(source);
+export function formatOf(file: string): Format {
+  return file.endsWith(".md") ? "md" : "mdx";
+}
+
+const parsers = {
+  md: unified().use(remarkParse).use(remarkGfm),
+  mdx: unified().use(remarkParse).use(remarkMdx),
+};
+
+export function parseMdx(source: string, format: Format = "mdx"): Root {
+  return parsers[format].parse(source);
+}
+
+const FRONTMATTER = /^---\r?\n[\s\S]*?\n---[ \t]*(?=\r?\n|$)/;
+
+export function parseFile(source: string, file: string): Root {
+  const body = source.replace(FRONTMATTER, (matter) =>
+    matter.replace(/[^\r\n]/g, " ")
+  );
+  return parseMdx(body, formatOf(file));
 }
 
 export function blockType(node: RootContent): BlockType {
@@ -86,6 +105,7 @@ export type ListMarkers = Pick<
 
 export interface MarkdownStyle {
   emphasis: "*" | "_";
+  format: Format;
   smartypants: Smartypants;
   spacers: boolean;
   strong: "*" | "_";
@@ -143,6 +163,7 @@ export function detectStyle(
   visit(tree);
   return {
     emphasis: counts.emphasis._ > counts.emphasis["*"] ? "_" : "*",
+    format: "mdx",
     smartypants: false,
     spacers: tree.children.some((node) => blockType(node) === "spacer"),
     strong: counts.strong._ > counts.strong["*"] ? "_" : "*",
@@ -197,7 +218,7 @@ export function stringifyBlock(
   return toMarkdown({ children: [node], type: "root" } as Root, {
     ...markers,
     emphasis: style.emphasis,
-    extensions: [mdxToMarkdown()],
+    extensions: style.format === "mdx" ? [mdxToMarkdown()] : [],
     fence: "`",
     fences: true,
     handlers: { jsxWrap, raw } as never,

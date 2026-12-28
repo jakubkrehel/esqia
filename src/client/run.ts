@@ -1,7 +1,7 @@
 import { Editor, getSchema } from "@tiptap/core";
 import { NodeSelection, Selection } from "@tiptap/pm/state";
 import type { ClientConfig } from "../shared/config";
-import { detectStyle } from "../shared/markdown";
+import { detectStyle, formatOf } from "../shared/markdown";
 import type { BlockRange } from "../shared/ops";
 import type { Block } from "./blocks";
 import { placeCaret } from "./caret";
@@ -61,6 +61,7 @@ export class Run extends Store<boolean> {
     this.onLeave = options.onLeave;
     const style = {
       ...detectStyle(source, options.tree),
+      format: formatOf(file),
       smartypants: config.smartypants,
     };
 
@@ -78,7 +79,8 @@ export class Run extends Store<boolean> {
     const { doc, originals } = parseRun(
       source.slice(range.start, range.end),
       getSchema(extensions),
-      config.smartypants
+      config.smartypants,
+      style.format
     );
     this.editor = new Editor({
       content: doc.toJSON(),

@@ -44,7 +44,7 @@ export async function startSidecar(
     return;
   }
   throw new Error(
-    `port ${port} is taken by something else. Free it and restart \`next dev\`.`
+    `port ${port} is taken by something else. Free it and restart the dev server.`
   );
 }
 
@@ -195,7 +195,7 @@ async function handle(
     case "POST /configure":
       if (origin) {
         return send(res, 403, {
-          error: "Only the Next config can reconfigure the sidecar.",
+          error: "Only the dev server can reconfigure the sidecar.",
         });
       }
       context.options = JSON.parse(

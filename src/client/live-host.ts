@@ -1,5 +1,5 @@
 import { WRAPPER } from "../shared/wrapper";
-import { sidecar } from "./api";
+import type { Backend } from "./api";
 import { type Block, fileBlocks, hideBlock, showBlock } from "./blocks";
 import { LivePage, type LivePages } from "./live-page";
 import {
@@ -75,8 +75,8 @@ class OpenPages implements LivePages {
 
 const pages = new OpenPages();
 
-export const liveHost: EditingHost = {
-  backend: sidecar,
+export const liveHost = (backend: Backend): EditingHost => ({
+  backend,
   sync: {
     applied: (edit) => pages.track(edit),
     moving: (block, target) => previewed(block, previewMove(block, target)),
@@ -88,7 +88,7 @@ export const liveHost: EditingHost = {
     },
     reverted: () => undefined,
   },
-};
+});
 
 function previewed({ el }: Block, restore: () => void): Preview {
   return (writtenAt) => {

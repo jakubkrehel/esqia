@@ -281,10 +281,20 @@ function textTemplate(sample: HTMLElement): Rendered {
     ) {
       break;
     }
+    removeBlankText(holder);
     holder = only;
   }
   holder.replaceChildren();
   return { contentDOM: holder, dom };
+}
+
+function removeBlankText(el: HTMLElement) {
+  const blank = [...el.childNodes].filter(
+    (child) => child.nodeType === 3 && !child.textContent?.trim()
+  );
+  for (const text of blank) {
+    text.remove();
+  }
 }
 
 function retag(rendered: Rendered, tag: string): Rendered {

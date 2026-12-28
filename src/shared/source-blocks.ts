@@ -1,5 +1,5 @@
 import type { RootContent } from "mdast";
-import { blockType, parseMdx } from "./markdown";
+import { blockType, formatOf, parseMdx } from "./markdown";
 import type { WrapperFields } from "./wrapper";
 
 export function blockFields(
@@ -19,7 +19,7 @@ export function sourceBlocks(
   source: string,
   file: string,
   version: string,
-  tree = parseMdx(source)
+  tree = parseMdx(source, formatOf(file))
 ): WrapperFields[] {
   return tree.children.flatMap(
     (node) => blockFields(node, file, version) ?? []

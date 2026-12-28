@@ -39,11 +39,11 @@ function setup() {
 
 test("parses the file once across two different runs", async () => {
   const { first, open, second } = setup();
-  using parse = vi.spyOn(markdown, "parseMdx");
+  using parse = vi.spyOn(markdown, "parseFile");
 
   await expect(open(first)).resolves.toMatchObject({ state: "ready" });
   await expect(open(second)).resolves.toMatchObject({ state: "ready" });
-  expect(parse).toHaveBeenCalledExactlyOnceWith(source);
+  expect(parse).toHaveBeenCalledExactlyOnceWith(source, file);
 });
 
 test("reparses after a same-length edit outside the current run", async () => {
@@ -56,7 +56,7 @@ test("reparses after a same-length edit outside the current run", async () => {
   const updated = render(changed, hash);
 
   await expect(open(updated.second)).resolves.toMatchObject({
-    opening: { tree: markdown.parseMdx(changed) },
+    opening: { tree: markdown.parseFile(changed, file) },
     state: "ready",
   });
 });
@@ -73,7 +73,7 @@ test("waits for the page to catch up before parsing invalid MDX", async () => {
 
 test("skips parsing when the block disappears during the read", async () => {
   const { first, open } = setup();
-  using parse = vi.spyOn(markdown, "parseMdx");
+  using parse = vi.spyOn(markdown, "parseFile");
   const pending = open(first);
   first.el.remove();
 

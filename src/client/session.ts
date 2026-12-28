@@ -97,7 +97,7 @@ export class Session extends Store<SessionSnapshot> {
       .then((config) => this.update({ config }))
       .catch(() =>
         console.error(
-          "esqia: Can't reach the esqia sidecar. Restart `next dev`."
+          "esqia: Can't reach the esqia sidecar. Restart the dev server."
         )
       );
     this.refreshChanges();

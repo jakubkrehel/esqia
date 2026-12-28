@@ -1,5 +1,5 @@
 import type { Root } from "mdast";
-import { parseMdx } from "../shared/markdown";
+import { parseFile } from "../shared/markdown";
 import type { BlockRange, Path } from "../shared/ops";
 import { blockAhead, runAhead, runAround } from "../shared/runs";
 import { sourceBlocks } from "../shared/source-blocks";
@@ -57,7 +57,7 @@ export class OpeningLocator {
       return BEHIND;
     }
     if (this.parsed?.source !== source) {
-      this.parsed = { source, tree: parseMdx(source) };
+      this.parsed = { source, tree: parseFile(source, file) };
     }
     const { tree } = this.parsed;
     const span = path.ahead

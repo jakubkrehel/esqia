@@ -38,7 +38,34 @@ const post = (body: unknown): RequestInit => ({
   method: "POST",
 });
 
-export function sidecarBackend(address: string, token: string): Backend {
+type OpenFile = NonNullable<Backend["open"]>;
+
+const launch = async (file: string, request: string) => {
+  const response = await fetch(request);
+  if (!response.ok) {
+    throw new Error(`Couldn't open ${file} in your editor.`);
+  }
+};
+
+export const openWithNext: OpenFile = (file, line) => {
+  const params = new URLSearchParams({
+    column1: "1",
+    file,
+    line1: String(line),
+  });
+  return launch(file, `/__nextjs_launch-editor?${params}`);
+};
+
+export const openWithVite: OpenFile = (file, line) => {
+  const params = new URLSearchParams({ file: `${file}:${line}:1` });
+  return launch(file, `/__open-in-editor?${params}`);
+};
+
+export function sidecarBackend(
+  address: string,
+  token: string,
+  open?: OpenFile
+): Backend {
   async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     const response = await fetch(`${address}${path}`, {
       ...init,
@@ -64,17 +91,7 @@ export function sidecarBackend(address: string, token: string): Backend {
         "/edit",
         post({ file, group, hash, intent })
       ),
-    open: async (file, line) => {
-      const params = new URLSearchParams({
-        column1: "1",
-        file,
-        line1: String(line),
-      });
-      const response = await fetch(`/__nextjs_launch-editor?${params}`);
-      if (!response.ok) {
-        throw new Error(`Couldn't open ${file} in your editor.`);
-      }
-    },
+    open,
     redo: (file) => request<MutationResult>("/redo", post({ file })),
     revert: () =>
       request<{ reverted: string[]; skipped: string[] }>("/revert", {
@@ -87,8 +104,3 @@ export function sidecarBackend(address: string, token: string): Backend {
     undo: (file) => request<MutationResult>("/undo", post({ file })),
   };
 }
-
-export const sidecar = sidecarBackend(
-  process.env.NEXT_PUBLIC_ESQIA_URL ?? "",
-  process.env.NEXT_PUBLIC_ESQIA_TOKEN ?? ""
-);

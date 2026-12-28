@@ -3,7 +3,13 @@ import type { Node as PMNode, Schema } from "@tiptap/pm/model";
 import type { PhrasingContent, RootContent } from "mdast";
 import type { MdxJsxTextElement } from "mdast-util-mdx-jsx";
 import type { Smartypants } from "../shared/config";
-import { blockType, curl, type FlatList, parseMdx } from "../shared/markdown";
+import {
+  blockType,
+  curl,
+  type FlatList,
+  type Format,
+  parseMdx,
+} from "../shared/markdown";
 import type { BulletMarker, ListAttrs, OrderedMarker } from "./lists";
 import { fingerprint, type Original } from "./serialize-run";
 
@@ -15,9 +21,10 @@ export interface ParsedRun {
 export function parseRun(
   slice: string,
   schema: Schema,
-  smartypants: Smartypants = false
+  smartypants: Smartypants = false,
+  format: Format = "mdx"
 ): ParsedRun {
-  const tree = curl(parseMdx(slice), smartypants);
+  const tree = curl(parseMdx(slice, format), smartypants);
   const originals = new Map<string, Original>();
   const content: JSONContent[] = [];
   let previous: { id: string; end: number } | null = null;

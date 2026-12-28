@@ -1,0 +1,70 @@
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { markdownToHtml } from "satteri";
+import { describe, expect, it } from "vitest";
+import { bodyOffset, satteriEsqia } from "../src/satteri";
+
+const root = mkdtempSync(path.join(tmpdir(), "esqia-satteri-"));
+const matter = "---\ntitle: Ünï 😀\n---\n\n";
+const body = "# Héllo 😀\n\nFirst.\n\n<div>\n\nSecond.\n\n</div>\n";
+
+function render(source: string, rendered: string) {
+  const file = path.join(root, "post.md");
+  writeFileSync(file, source);
+  const { html } = markdownToHtml(rendered, {
+    fileURL: pathToFileURL(file),
+    mdastPlugins: [satteriEsqia(root)],
+  }) as { html: string };
+  return html;
+}
+
+function marked(html: string, source: string) {
+  return [...html.matchAll(/<div data-esqia-file[^>]*>/g)].map(([tag]) => {
+    const read = (name: string) =>
+      new RegExp(`data-esqia-${name}="([^"]*)"`).exec(tag)?.[1];
+    return {
+      line: Number(read("line")),
+      text: source.slice(Number(read("start")), Number(read("end"))),
+      type: read("type"),
+    };
+  });
+}
+
+describe("satteriEsqia", () => {
+  it.each(["\n", "\r\n"])(
+    "marks blocks by their place in the file (%j)",
+    (eol) => {
+      const source = (matter + body).replaceAll("\n", eol);
+      const html = render(source, body.replaceAll("\n", eol).trim());
+
+      expect(marked(html, source)).toEqual([
+        { line: 5, text: "# Héllo 😀", type: "heading" },
+        { line: 7, text: "First.", type: "paragraph" },
+        { line: 9, text: "<div>", type: "block" },
+        { line: 11, text: "Second.", type: "paragraph" },
+        { line: 13, text: "</div>", type: "block" },
+      ]);
+    }
+  );
+
+  it("leaves tags that span blocks intact", () => {
+    const html = render(body, body).replaceAll(/\s+/g, " ");
+
+    expect(html).toMatch(/<\/div> ?<div> ?<div data-esqia-file/);
+  });
+
+  it("marks nothing when the file no longer matches", () => {
+    expect(render("Changed.\n", body)).not.toContain("data-esqia-file");
+  });
+});
+
+describe("bodyOffset", () => {
+  it("handles stripped and blanked frontmatter", () => {
+    const blanked = matter.replaceAll(/[^\n]/g, " ") + body;
+
+    expect(bodyOffset(matter + body, body)).toBe(matter.length);
+    expect(bodyOffset(matter + body, blanked)).toBe(0);
+  });
+});
