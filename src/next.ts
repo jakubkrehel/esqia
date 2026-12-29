@@ -16,6 +16,26 @@ const shared = globalThis as typeof globalThis & {
   __esqiaSidecar?: Promise<unknown>;
 };
 
+const REMOTE_PATH = "/__esqia";
+
+function withRemote(config: NextConfig, sidecar: string): NextConfig {
+  const { basePath = "", rewrites } = config;
+  const remote = {
+    basePath: false as const,
+    destination: `${sidecar}/:path*`,
+    source: `${basePath}${REMOTE_PATH}/:path*`,
+  };
+  return {
+    ...config,
+    rewrites: async () => {
+      const own = (await rewrites?.()) ?? [];
+      return Array.isArray(own)
+        ? { afterFiles: own, beforeFiles: [remote], fallback: [] }
+        : { ...own, beforeFiles: [remote, ...(own.beforeFiles ?? [])] };
+    },
+  };
+}
+
 export function withEsqia<T extends NextConfig | ConfigFunction>(
   config: T,
   options: EsqiaOptions = {}
@@ -35,11 +55,13 @@ export function withEsqia<T extends NextConfig | ConfigFunction>(
   );
 
   const withEnv = (resolved: NextConfig): NextConfig => ({
-    ...resolved,
+    ...(options.remote ? withRemote(resolved, url) : resolved),
     env: {
       ...resolved.env,
       NEXT_PUBLIC_ESQIA_TOKEN: token,
-      NEXT_PUBLIC_ESQIA_URL: url,
+      NEXT_PUBLIC_ESQIA_URL: options.remote
+        ? `${resolved.basePath ?? ""}${REMOTE_PATH}`
+        : url,
     },
   });
 

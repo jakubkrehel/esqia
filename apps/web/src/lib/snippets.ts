@@ -31,6 +31,10 @@ export const SMARTYPANTS = `export default withEsqia(withMDX(nextConfig), {
   smartypants: { dashes: false },
 });`;
 
+export const REMOTE = `export default withEsqia(withMDX(nextConfig), {
+  remote: true,
+});`;
+
 export const LAYOUT = `import { Esqia } from "esqia";
 
 {process.env.NODE_ENV === "development" && <Esqia />}`;
