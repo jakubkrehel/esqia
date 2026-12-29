@@ -16,6 +16,7 @@ import {
   MARKS,
   NEXT_CONFIG,
   OPTIONS,
+  REMOTE,
   SMARTYPANTS,
   SNIPPETS,
 } from "@/lib/snippets";
@@ -155,6 +156,17 @@ export default function Docs() {
         quotes and dashes look right while you type.
       </Paragraph>
       <CodeBlock code={SMARTYPANTS} lang="ts" title="next.config.ts" />
+      <Paragraph>
+        <InlineCode>remote</InlineCode> lets you edit from another device, like
+        your phone or a second computer. It’s off by default, because anyone who
+        can open your dev server can then edit your MDX files too. If you open
+        the site at an address other than <InlineCode>localhost</InlineCode>,
+        add it to <InlineCode>allowedDevOrigins</InlineCode> as well. If you
+        have a <InlineCode>proxy.ts</InlineCode> or{" "}
+        <InlineCode>middleware.ts</InlineCode>, exclude{" "}
+        <InlineCode>__esqia</InlineCode> from its matcher.
+      </Paragraph>
+      <CodeBlock code={REMOTE} lang="ts" title="next.config.ts" />
     </>
   );
 }

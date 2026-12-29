@@ -129,3 +129,47 @@ describe("sidecar", () => {
     expect(remote.headers.get("access-control-allow-origin")).toBeNull();
   });
 });
+
+describe("remote", () => {
+  const remoteRoot = mkdtempSync(path.join(tmpdir(), "esqia-remote-"));
+  const sidecar = sidecarAddress(remoteRoot);
+  const from = (address: typeof sidecar, origin: string, host: string) =>
+    fetch(`${address.url}/changes`, {
+      headers: {
+        origin,
+        "x-esqia-token": address.token,
+        "x-forwarded-host": host,
+      },
+    });
+
+  beforeAll(() => startSidecar(remoteRoot, { remote: true }));
+
+  it("accepts the page's own address and no other", async () => {
+    const host = "mac.example.ts.net:3000";
+
+    expect((await from(sidecar, `https://${host}`, host)).status).toBe(200);
+    expect((await from(sidecar, "https://evil.example", host)).status).toBe(
+      403
+    );
+  });
+
+  it("stays closed to other addresses when it's off", async () => {
+    const host = "mac.example.ts.net:3000";
+
+    expect((await from({ token, url }, `https://${host}`, host)).status).toBe(
+      403
+    );
+  });
+
+  it("can't be reconfigured through the dev server", async () => {
+    const response = await fetch(`${sidecar.url}/configure`, {
+      ...json({}),
+      headers: {
+        "x-esqia-token": sidecar.token,
+        "x-forwarded-host": "localhost:3000",
+      },
+    });
+
+    expect(response.status).toBe(403);
+  });
+});
