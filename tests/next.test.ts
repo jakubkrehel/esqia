@@ -11,7 +11,6 @@ const previous = process.cwd();
 const { url } = sidecarAddress(root);
 const own = { destination: "/b", source: "/a" };
 const route = {
-  basePath: false,
   destination: `${url}/:path*`,
   source: "/__esqia/:path*",
 };
@@ -61,7 +60,7 @@ describe("withEsqia", () => {
     expect(config.env?.NEXT_PUBLIC_ESQIA_URL).toBe("/docs/__esqia");
     await expect(config.rewrites?.()).resolves.toEqual({
       afterFiles: [],
-      beforeFiles: [{ ...route, source: "/docs/__esqia/:path*" }, own],
+      beforeFiles: [route, own],
       fallback: [],
     });
   });

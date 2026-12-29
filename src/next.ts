@@ -19,16 +19,14 @@ const shared = globalThis as typeof globalThis & {
 const REMOTE_PATH = "/__esqia";
 
 function withRemote(config: NextConfig, sidecar: string): NextConfig {
-  const { basePath = "", rewrites } = config;
   const remote = {
-    basePath: false as const,
     destination: `${sidecar}/:path*`,
-    source: `${basePath}${REMOTE_PATH}/:path*`,
+    source: `${REMOTE_PATH}/:path*`,
   };
   return {
     ...config,
     rewrites: async () => {
-      const own = (await rewrites?.()) ?? [];
+      const own = (await config.rewrites?.()) ?? [];
       return Array.isArray(own)
         ? { afterFiles: own, beforeFiles: [remote], fallback: [] }
         : { ...own, beforeFiles: [remote, ...(own.beforeFiles ?? [])] };
