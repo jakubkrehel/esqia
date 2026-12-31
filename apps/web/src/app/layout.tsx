@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 const domain = "https://esqia.jakub.kr";
 const siteName = "Esqia";
 const siteDescription =
-  "Edit your MDX from the rendered page while you write. A dev-only editor for Next.js.";
+  "Edit your MDX from the rendered page while you write. A dev-only editor for Next.js and Astro.";
 const twitterHandle = "@jakubkrehel";
 const SITE_OG_IMAGE = "/og.png";
 
