@@ -31,7 +31,7 @@ export function satteriEsqia(root: string): MdastPluginDefinition {
       if (!(canEdit(root, file) && existsSync(file))) {
         return;
       }
-      const source = readFileSync(file, "utf8");
+      const source = readFileSync(file, "utf8").replace(/^\uFEFF/, "");
       const offset = bodyOffset(source, ctx.source);
       if (offset === null) {
         return;

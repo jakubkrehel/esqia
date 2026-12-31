@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blockType, parseMdx } from "../src/shared/markdown";
+import { blockType, type Format, parseMdx } from "../src/shared/markdown";
 import {
   applyOps,
   mapRange,
@@ -103,23 +103,26 @@ describe("ops", () => {
     });
   });
 
+  const blocksOf = (text: string, format?: Format) =>
+    parseMdx(text, format).children.map(({ position }) => ({
+      end: position?.end.offset ?? 0,
+      start: position?.start.offset ?? 0,
+    }));
+  const written = (text: string, ops: Parameters<typeof applyOps>[1]) =>
+    (applyOps(text, ops) as { source: string }).source;
+
   it.each(["  - One\n  - Two", "    code\n    more", "  ```js\n  code\n  ```"])(
     "keeps the indentation of %j when blocks move or go",
     (block) => {
       const text = `First.\n\n${block}\n\nLast.\n`;
-      const ranges = parseMdx(text, "md").children.map(({ position }) => ({
-        end: position?.end.offset ?? 0,
-        start: position?.start.offset ?? 0,
-      }));
+      const ranges = blocksOf(text, "md");
       const [first, indented, last] = ranges;
-      const write = (ops: Parameters<typeof applyOps>[1]) =>
-        applyOps(text, ops) as { source: string };
 
-      expect(write(removeOps(text, first)).source).toBe(`${block}\n\nLast.\n`);
-      expect(write(moveOps(text, ranges, indented, first)).source).toBe(
+      expect(written(text, removeOps(text, first))).toBe(`${block}\n\nLast.\n`);
+      expect(written(text, moveOps(text, ranges, indented, first))).toBe(
         `${block}\n\nFirst.\n\nLast.\n`
       );
-      expect(write(moveOps(text, ranges, last, indented)).source).toBe(
+      expect(written(text, moveOps(text, ranges, last, indented))).toBe(
         `First.\n\nLast.\n\n${block}\n`
       );
     }
@@ -128,22 +131,46 @@ describe("ops", () => {
   it("keeps an indented paragraph out of the list above it", () => {
     const list = "- One\n- Two";
     const text = `${list}\n\nMiddle.\n\n  Indented.\n\nLast.\n`;
-    const ranges = parseMdx(text).children.map(({ position }) => ({
-      end: position?.end.offset ?? 0,
-      start: position?.start.offset ?? 0,
-    }));
+    const ranges = blocksOf(text);
     const [, middle, indented, last] = ranges;
-    const write = (ops: Parameters<typeof applyOps>[1]) =>
-      applyOps(text, ops) as { source: string };
 
-    expect(write(removeOps(text, middle)).source).toBe(
+    expect(written(text, removeOps(text, middle))).toBe(
       `${list}\n\nIndented.\n\nLast.\n`
     );
-    expect(write(moveOps(text, ranges, indented, middle)).source).toBe(
+    expect(written(text, moveOps(text, ranges, indented, middle))).toBe(
       `${list}\n\nIndented.\n\nMiddle.\n\nLast.\n`
     );
-    expect(write(moveOps(text, ranges, last, indented)).source).toBe(
+    expect(written(text, moveOps(text, ranges, last, indented))).toBe(
       `${list}\n\nMiddle.\n\nLast.\n\nIndented.\n`
+    );
+  });
+
+  it("keeps a block apart from lines that touch where it lands", () => {
+    const text = "# Title\nIntro.\n\nLast.\n";
+    const ranges = blocksOf(text);
+    const [, intro, last] = ranges;
+
+    expect(written(text, moveOps(text, ranges, last, intro))).toBe(
+      "# Title\n\nLast.\n\nIntro.\n"
+    );
+  });
+
+  it("uses the line endings of the file", () => {
+    const text = "One.\r\n\r\nTwo.\r\n\r\nThree.\r\n";
+    const ranges = blocksOf(text);
+    const [one, two, three] = ranges;
+
+    expect(written(text, removeOps(text, two))).toBe("One.\r\n\r\nThree.\r\n");
+    expect(written(text, moveOps(text, ranges, three, one))).toBe(
+      "Three.\r\n\r\nOne.\r\n\r\nTwo.\r\n"
+    );
+  });
+
+  it("leaves the wide spaces a paragraph starts with", () => {
+    const text = "One.\n\n\u3000\u3000Two.\n";
+
+    expect(written(text, removeOps(text, blocksOf(text)[0]))).toBe(
+      "\u3000\u3000Two.\n"
     );
   });
 

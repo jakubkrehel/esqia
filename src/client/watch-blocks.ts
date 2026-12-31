@@ -1,14 +1,21 @@
-import { BLOCK_SELECTOR, LIVE_SELECTOR, WRAPPER } from "../shared/wrapper";
+import {
+  BLOCK_SELECTOR,
+  LIVE_SELECTOR,
+  SAMPLES,
+  WRAPPER,
+} from "../shared/wrapper";
+
+const POST = `${BLOCK_SELECTOR}, [${SAMPLES}]`;
 
 export function pageHasBlocks(): boolean {
-  return document.querySelector(LIVE_SELECTOR) !== null;
+  return document.querySelector(`${LIVE_SELECTOR}, [${SAMPLES}]`) !== null;
 }
 
 function containsBlock(nodes: NodeList) {
   for (const node of nodes) {
     if (
       node instanceof Element &&
-      (node.matches(BLOCK_SELECTOR) || node.querySelector(BLOCK_SELECTOR))
+      (node.matches(POST) || node.querySelector(POST))
     ) {
       return true;
     }

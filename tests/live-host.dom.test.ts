@@ -1,13 +1,15 @@
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, test, vi } from "vitest";
 import type { Backend } from "../src/client/api";
 import {
   createWrapper,
   fileBlocks,
   fileWrappers,
+  hideBlock,
   isHidden,
+  showBlock,
   stampWrapper,
 } from "../src/client/blocks";
 import { demoHost } from "../src/client/demo-page";
@@ -15,9 +17,10 @@ import { liveHost } from "../src/client/live-host";
 import { usePageClicks } from "../src/client/page-clicks";
 import { PageRefresh } from "../src/client/page-refresh";
 import { Session } from "../src/client/session";
+import { pageHasBlocks } from "../src/client/watch-blocks";
 import { clientConfig } from "../src/shared/config";
 import { sourceBlocks } from "../src/shared/source-blocks";
-import { EDITOR_SELECTOR, PREVIEW } from "../src/shared/wrapper";
+import { EDITOR_SELECTOR, PREVIEW, SAMPLES } from "../src/shared/wrapper";
 
 const file = "page.mdx";
 const source = "First.\n\nSecond.\n\nThird.\n";
@@ -296,5 +299,46 @@ describe("a block you click while the page is behind", () => {
     await session.close();
 
     expect([editors, session.getSnapshot().notice]).toEqual(expected);
+  });
+});
+
+test("refuses a change where the pressed block could be one of two", async () => {
+  const { backend, blocks, read, session } = setup(undefined, "Text.\n");
+  const op = { end: 0, expected: "", start: 0, text: "Text.\n\n" };
+  await backend.edit(file, "initial", { kind: "replace", op });
+  const { hash, source: text } = await backend.source(file);
+  const [first, second] = sourceBlocks(text, file, hash);
+  document.body.append(
+    createWrapper(second ?? first, document.createTextNode("Text."))
+  );
+  stampWrapper(blocks[0].el, first);
+  await session.removeBlock(blocks[0]);
+
+  await expect(read()).resolves.toBe("Text.\n\nText.\n");
+  expect(session.getSnapshot().notice).toContain("try again");
+});
+
+describe("the samples at the end of a post", () => {
+  it("stay hidden in the element of a block that was removed", () => {
+    const { blocks } = setup(undefined, "Only.\n");
+    const { el } = blocks[0];
+    hideBlock(el);
+    for (const name of el.getAttributeNames()) {
+      if (name !== "style") {
+        el.removeAttribute(name);
+      }
+    }
+    el.setAttribute(SAMPLES, "");
+    showBlock(el);
+
+    expect(el.style.display).toBe("");
+  });
+
+  it("keep the toolbar on the page once the post is empty", () => {
+    const samples = document.createElement("div");
+    samples.setAttribute(SAMPLES, "");
+    document.body.replaceChildren(samples);
+
+    expect(pageHasBlocks()).toBe(true);
   });
 });

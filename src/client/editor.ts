@@ -149,6 +149,7 @@ export function createExtensions({
       addAttributes() {
         return {
           ...this.parent?.(),
+          order: { default: 0, rendered: false },
           reference: { default: null, rendered: false },
         };
       },
@@ -164,6 +165,7 @@ export function createExtensions({
         key: { default: 0, rendered: false },
         name: { default: "", rendered: false },
         open: { default: "", rendered: false },
+        order: { default: 0.5, rendered: false },
       }),
       excludes: "",
       inclusive: false,

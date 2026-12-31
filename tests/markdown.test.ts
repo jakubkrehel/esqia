@@ -34,25 +34,9 @@ test("counts frontmatter in offsets without parsing it", () => {
 test.each([
   '+++\ntitle = "{x"\n+++\n\nText.',
   "\n---\ntitle: {x\n---\n\nText.",
-  "\uFEFF---\ntitle: {x\n---\n\nText.",
 ])("skips every kind of frontmatter Astro reads: %j", (source) => {
   const { children } = parseFile(source, "post.mdx");
 
   expect(children).toHaveLength(1);
   expect(children[0]?.position?.start.offset).toBe(source.indexOf("Text."));
-});
-
-test("counts a byte order mark in offsets", () => {
-  const source = "\uFEFFText.";
-  const [node] = parseFile(source, "post.md").children;
-
-  expect(node?.position?.start.offset).toBe(source.indexOf("Text."));
-  expect(node?.position?.end.offset).toBe(source.length);
-});
-
-test("reads an export right after a byte order mark", () => {
-  const source = '\uFEFFexport const meta = { title: "Hi" };\n\nText.';
-  const { children } = parseFile(source, "post.mdx");
-
-  expect(children.map(({ type }) => type)).toEqual(["mdxjsEsm", "paragraph"]);
 });

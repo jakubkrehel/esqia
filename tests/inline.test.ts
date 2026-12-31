@@ -1,4 +1,5 @@
 import { getSchema } from "@tiptap/core";
+import type { Node as PMNode } from "@tiptap/pm/model";
 import { EditorState, Selection, type Transaction } from "@tiptap/pm/state";
 import { describe, expect, it, test } from "vitest";
 import {
@@ -25,10 +26,11 @@ const options: EditorOptions = {
 };
 const schema = getSchema(createExtensions(options));
 
-function openFirstBlock(source: string, file: string) {
+type Change = (tr: Transaction) => Transaction;
+
+function openSource(source: string, file: string, end = source.length) {
   const tree = parseFile(source, file);
   const format = formatOf(file);
-  const end = tree.children[0]?.position?.end.offset ?? 0;
   const { doc, originals } = parseRun(
     source.slice(0, end),
     schema,
@@ -41,7 +43,7 @@ function openFirstBlock(source: string, file: string) {
     format,
     smartypants: false as const,
   };
-  const save = (change: (tr: Transaction) => Transaction) => {
+  const save = (change: Change) => {
     const state = EditorState.create({ doc });
     const edited = state.apply(change(state.tr)).doc;
     return serializeRun(edited, originals, style) + source.slice(end);
@@ -49,13 +51,33 @@ function openFirstBlock(source: string, file: string) {
   return { doc, save };
 }
 
-const type = (text: string) => (tr: Transaction) =>
-  tr.insertText(text, Selection.atEnd(tr.doc).from);
+function openFirstBlock(source: string, file: string) {
+  const [first] = parseFile(source, file).children;
+  return openSource(source, file, first?.position?.end.offset);
+}
 
-const replace = (before: string, after: string) => (tr: Transaction) => {
-  const start = tr.doc.textContent.indexOf(before) + 1;
-  return tr.insertText(after, start, start + before.length);
-};
+const type =
+  (text: string): Change =>
+  (tr) =>
+    tr.insertText(text, Selection.atEnd(tr.doc).from);
+
+function placeOf(doc: PMNode, text: string): number {
+  let place = -1;
+  doc.descendants((node, pos) => {
+    const at = node.isTextblock ? node.textContent.indexOf(text) : -1;
+    if (at >= 0 && place < 0) {
+      place = pos + 1 + at;
+    }
+  });
+  return place;
+}
+
+const replace =
+  (before: string, after: string): Change =>
+  (tr) => {
+    const start = placeOf(tr.doc, before);
+    return tr.insertText(after, start, start + before.length);
+  };
 
 const DOCS = "\n\n[docs]: https://example.com/docs";
 
@@ -300,3 +322,125 @@ test.each([
     0,
   ]);
 });
+
+describe.each(["post.md", "post.mdx"])("text around an edit in %s", (file) => {
+  it.each([
+    "A claim[^1] here",
+    "Read [the study[^1]](https://example.com/study) first",
+    "~~Old plan~~ New plan",
+    "Press <kbd>⌘</kbd><kbd>K</kbd> now",
+    "\u3000\u3000Two wide spaces",
+    "\u00A0A fixed space",
+    'R&D, `a \\& b`, \\\\& and [Q&A](/search?q=a&page=2 "Q&A")',
+  ])("stays as it is in %j", (source) => {
+    expect(openFirstBlock(source, file).save(type("!"))).toBe(`${source}!`);
+  });
+
+  it("stays as it is in a code block", () => {
+    const { save } = openFirstBlock(
+      '```sh title="a&b"\nsed "s/a/\\&b/"\n```',
+      file
+    );
+
+    expect(save(type("!"))).toBe('```sh title="a&b"\nsed "s/a/\\&b/"!\n```');
+  });
+});
+
+describe.each(["post.md", "post.mdx"])(
+  "tags, links and bold inside each other in %s",
+  (file) => {
+    it.each([
+      "See **[the docs](/docs)** now",
+      "See [**the docs**](/docs) now",
+      "See **all [the docs](/docs) here** now",
+      "See <u>[the docs](/docs)</u> now",
+      "See [<u>the docs</u>](/docs) now",
+      "See <u>all [the docs](/docs) here</u> now",
+      "Press **the <kbd>K</kbd> key** now",
+      "Press **<kbd>K</kbd>** now",
+      "Press <u>the **big** key</u> now",
+      "Press <u>a <u>nested</u> key</u> now",
+      "See **all **the** docs** now",
+      "See _all _the_ docs_ now",
+      "See _**all _the_** docs_ now",
+      "_Photo: https://example.com/_jane_/ by Jane_ now",
+    ])("stay in one piece in %j", (source) => {
+      expect(openFirstBlock(source, file).save(type("!"))).toBe(`${source}!`);
+    });
+
+    it("keeps a tag whole when bold ends in the middle of it", () => {
+      const { save } = openFirstBlock("One <u>two three</u> four", file);
+      const bold = schema.marks.bold.create();
+
+      expect(save((tr) => tr.addMark(1, 8, bold))).toBe(
+        "**One** <u>**two** three</u> four"
+      );
+    });
+  }
+);
+
+describe.each(["post.md", "post.mdx"])("blocks that touch in %s", (file) => {
+  const above = (tr: Transaction) =>
+    tr.insert(0, schema.nodes.paragraph.create(null, schema.text("New")));
+
+  it("keeps a new paragraph apart from the first block below it", () => {
+    expect(openSource("## Title\n\nText", file).save(above)).toBe(
+      "New\n\n## Title\n\nText"
+    );
+  });
+
+  it("keeps two blocks without a blank line between them", () => {
+    expect(openSource("# Title\nText", file).save(type("!"))).toBe(
+      "# Title\nText!"
+    );
+  });
+
+  it("adds a blank line where they would turn into one", () => {
+    const { paragraph } = schema.nodes;
+
+    expect(
+      openSource("# Title\nText", file).save((tr) =>
+        tr.setNodeMarkup(0, paragraph)
+      )
+    ).toBe("Title\n\nText");
+  });
+});
+
+describe.each(["post.md", "post.mdx"])("Windows line endings in %s", (file) => {
+  it("are one character in the editor, like on the page", () => {
+    const { doc } = openSource("One\r\ntwo\r\n\r\n```\r\na\r\nb\r\n```", file);
+
+    expect(doc.textBetween(0, doc.content.size, "|")).toBe("One\ntwo|a\nb");
+  });
+
+  it.each([
+    ["b", "c", "```\r\na\r\nc\r\n```"],
+    ["b", "b\nc", "```\r\na\r\nb\r\nc\r\n```"],
+  ])("are kept when %j becomes %j in a code block", (before, after, saved) => {
+    expect(
+      openSource("```\r\na\r\nb\r\n```", file).save(replace(before, after))
+    ).toBe(saved);
+  });
+
+  it("are used for lines the editor adds", () => {
+    const text = schema.text("Three");
+    const third = schema.nodes.paragraph.create(null, text);
+
+    expect(
+      openSource("One\r\n\r\nTwo", file).save((tr) =>
+        tr.insert(tr.doc.content.size, third)
+      )
+    ).toBe("One\r\n\r\nTwo\r\n\r\nThree");
+  });
+});
+
+test.each(["post.md", "post.mdx"])(
+  "gives a copied block its source in %s",
+  (file) => {
+    const { save } = openSource("*   Odd   spacing\n\nText", file);
+
+    expect(save((tr) => tr.insert(tr.doc.content.size, tr.doc.child(0)))).toBe(
+      "*   Odd   spacing\n\nText\n\n*   Odd   spacing"
+    );
+  }
+);

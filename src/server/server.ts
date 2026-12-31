@@ -134,14 +134,22 @@ export async function writeAtomic(
   }
 }
 
+async function readText(file: string) {
+  const text = await fs.readFile(file, "utf8");
+  const byteOrderMark = /^\uFEFF?/.exec(text)?.[0] ?? "";
+  return { byteOrderMark, source: text.slice(byteOrderMark.length) };
+}
+
 function fileStore(root: string): FileStore {
   return {
     read: async (file) => {
-      const source = await fs.readFile(path.join(root, file), "utf8");
+      const { source } = await readText(path.join(root, file));
       return { hash: hashSource(source), source };
     },
     write: async (file, source) => {
-      await writeAtomic(path.join(root, file), source);
+      const target = path.join(root, file);
+      const { byteOrderMark } = await readText(target);
+      await writeAtomic(target, byteOrderMark + source);
       return hashSource(source);
     },
   };

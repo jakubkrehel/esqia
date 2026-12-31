@@ -14,7 +14,7 @@ import {
   visit,
 } from "../shared/markdown";
 import type { BulletMarker, ListAttrs, OrderedMarker } from "./lists";
-import { fingerprint, type Original } from "./serialize-run";
+import { fingerprint, type Original, orderOf } from "./serialize-run";
 
 export interface ParsedRun {
   doc: PMNode;
@@ -112,7 +112,9 @@ function blockToJson(node: RootContent, source: string): JSONContent {
       };
       return {
         attrs: { language: code.lang ?? null, meta: code.meta ?? null },
-        content: code.value ? [{ text: code.value, type: "text" }] : undefined,
+        content: code.value
+          ? [{ text: withoutReturns(code.value), type: "text" }]
+          : undefined,
         type: "codeBlock",
       };
     }
@@ -123,6 +125,10 @@ function blockToJson(node: RootContent, source: string): JSONContent {
     default:
       return { attrs: { raw: raw() }, type: "jsxBlock" };
   }
+}
+
+function withoutReturns(text: string): string {
+  return text.replaceAll("\r\n", "\n");
 }
 
 const ORDERED_NUMBER = /^\d+/;
@@ -194,6 +200,33 @@ type JsonMark = NonNullable<JSONContent["marks"]>[number];
 const AFTER_TILDES = /[^~].*/s;
 const TAG_NAME = /^<([\w.:-]+)/;
 
+function orderInside(marks: JsonMark[]): number {
+  const outer = marks.map(({ attrs, type }) => orderOf(type, attrs));
+  return Math.max(-1, ...outer) + 0.1;
+}
+
+function tagMark(
+  open: string,
+  close: string,
+  marks: JsonMark[],
+  previous: JSONContent | undefined
+): JsonMark {
+  const beside = previous?.marks?.[marks.length];
+  const keys = marks
+    .concat(beside ?? [])
+    .flatMap(({ attrs }) => (attrs?.open === open ? [attrs.key] : []));
+  return {
+    attrs: {
+      close,
+      key: Math.max(-1, ...keys) + 1,
+      name: TAG_NAME.exec(open)?.[1] ?? "",
+      open,
+      order: orderInside(marks),
+    },
+    type: "jsx",
+  };
+}
+
 function inlineToJson(
   nodes: PhrasingContent[],
   source: string,
@@ -204,23 +237,21 @@ function inlineToJson(
     if (value) {
       out.push({
         marks: marks.concat(extra).length ? marks.concat(extra) : undefined,
-        text: value,
+        text: withoutReturns(value),
         type: "text",
       });
     }
   };
   const wrap = (children: PhrasingContent[], open: string, close: string) => {
-    const neighbor = out.at(-1)?.marks?.[marks.length]?.attrs;
-    const attrs = {
-      close,
-      key: neighbor?.open === open ? neighbor.key + 1 : 0,
-      name: TAG_NAME.exec(open)?.[1] ?? "",
-      open,
-    };
-    out.push(
-      ...inlineToJson(children, source, [...marks, { attrs, type: "jsx" }])
-    );
+    const mark = tagMark(open, close, marks, out.at(-1));
+    out.push(...inlineToJson(children, source, [...marks, mark]));
   };
+
+  const atom = (node: PhrasingContent): JSONContent => ({
+    attrs: { raw: sliceOf(node, source) },
+    marks: marks.length ? marks : undefined,
+    type: "jsxInline",
+  });
 
   for (const node of pairTags(nodes)) {
     switch (node.type) {
@@ -251,6 +282,7 @@ function inlineToJson(
         const link: JsonMark = {
           attrs: {
             href: node.url,
+            order: orderInside(marks),
             reference: node.data?.reference ?? null,
             title: node.title ?? null,
           },
@@ -280,11 +312,7 @@ function inlineToJson(
           start === undefined ||
           end === undefined
         ) {
-          out.push({
-            attrs: { raw: sliceOf(node, source) },
-            marks: marks.length ? marks : undefined,
-            type: "jsxInline",
-          });
+          out.push(atom(node));
           break;
         }
         wrap(
@@ -295,11 +323,7 @@ function inlineToJson(
         break;
       }
       default:
-        out.push({
-          attrs: { raw: sliceOf(node, source) },
-          marks: marks.length ? marks : undefined,
-          type: "jsxInline",
-        });
+        out.push(atom(node));
     }
   }
   return out;

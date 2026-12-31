@@ -50,6 +50,12 @@ describe("satteriEsqia", () => {
     }
   );
 
+  it("reads a file with a byte order mark like one without it", () => {
+    const html = render(`\uFEFF${matter}${body}`, body);
+
+    expect(html).toBe(render(matter + body, body));
+  });
+
   it("leaves tags that span blocks intact", () => {
     const html = render(body, body).replaceAll(/\s+/g, " ");
 

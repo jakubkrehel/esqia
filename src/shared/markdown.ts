@@ -24,6 +24,7 @@ import remarkParse from "remark-parse";
 import remarkSmartypants from "remark-smartypants";
 import { unified } from "unified";
 import type { Smartypants } from "./config";
+import { lineEnding } from "./ops";
 
 export const LINE_BREAK = "<br />";
 
@@ -50,11 +51,10 @@ const parsers = {
 };
 
 export function parseMdx(source: string, format: Format = "mdx"): Root {
-  return parsers[format].parse(source.replace(/^\uFEFF/, "\n"));
+  return parsers[format].parse(source);
 }
 
-const FRONTMATTER =
-  /^(?:\uFEFF?|\s*\n)(---|\+\+\+)\r?\n[\s\S]*?\n\1[ \t]*(?=\r?\n|$)/;
+const FRONTMATTER = /^(?:\s*\n)?(---|\+\+\+)\r?\n[\s\S]*?\n\1[ \t]*(?=\r?\n|$)/;
 
 export function parseFile(source: string, file: string): Root {
   const body = source.replace(FRONTMATTER, (matter) =>
@@ -149,6 +149,7 @@ export interface MarkdownStyle {
   definitions: string;
   emphasis: "*" | "_";
   format: Format;
+  lineEnding: string;
   smartypants: Smartypants;
   spacers: boolean;
   strong: "*" | "_";
@@ -202,6 +203,7 @@ export function detectStyle(
     definitions: definitionSource(source, tree),
     emphasis: counts.emphasis._ > counts.emphasis["*"] ? "_" : "*",
     format: "mdx",
+    lineEnding: lineEnding(source),
     smartypants: false,
     spacers: tree.children.some((node) => blockType(node) === "spacer"),
     strong: counts.strong._ > counts.strong["*"] ? "_" : "*",
@@ -272,6 +274,15 @@ function identifierOf(label: string): string {
     .toUpperCase()
     .toLowerCase();
 }
+
+const ESCAPED_AMPERSAND = /(?<!\\)\\&(?![#a-zA-Z0-9]+;)/g;
+
+const root: Handle = (node, parent, state, info) => {
+  const { safe } = state;
+  state.safe = (value, config) =>
+    safe.call(state, value, config).replace(ESCAPED_AMPERSAND, "&");
+  return defaultHandlers.root(node, parent, state, info);
+};
 
 const ESCAPED_FOOTNOTE = /\\\[(\^[^\s\]]+?)\\?\]/g;
 const ESCAPED_STRIKE = /(?<!\\)\\~(?!~~)/g;
@@ -379,12 +390,12 @@ export function stringifyBlock(
       linkReference,
       paragraph: bare(defaultHandlers.paragraph),
       raw,
+      root,
       text,
     } as never,
     rule: "-",
     strong: style.strong,
   })
     .replace(/\n$/, "")
-
-    .replace(/\\&(?![#a-zA-Z0-9]+;)/g, "&");
+    .replace(/\r?\n/g, style.lineEnding);
 }

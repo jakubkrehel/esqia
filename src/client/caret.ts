@@ -47,7 +47,7 @@ function textOffsetOf(el: HTMLElement, node: Node, offset: number): number {
   const range = document.createRange();
   range.setStart(el, 0);
   range.setEnd(node, offset);
-  let length = range.toString().length;
+  let length = range.toString().replaceAll("\r\n", "\n").length;
   const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
   while (walker.nextNode()) {
     const text = walker.currentNode as Text;
