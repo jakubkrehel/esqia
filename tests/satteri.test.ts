@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { markdownToHtml } from "satteri";
+import { markdownToHtml, mdxToJs } from "satteri";
 import { describe, expect, it } from "vitest";
 import { bodyOffset, satteriEsqia } from "../src/satteri";
 
@@ -60,6 +60,20 @@ describe("satteriEsqia", () => {
     const html = render(body, body).replaceAll(/\s+/g, " ");
 
     expect(html).toMatch(/<\/div> ?<div> ?<div data-esqia-file/);
+  });
+
+  it("keeps its own tags apart from the site's components in MDX", () => {
+    const file = path.join(root, "post.mdx");
+    const source = `${matter}First.\n\n<div>own</div>\n\n<Box>\n\nInner.\n\n</Box>\n`;
+    writeFileSync(file, source);
+    const { code } = mdxToJs(source.slice(matter.length), {
+      fileURL: pathToFileURL(file),
+      mdastPlugins: [satteriEsqia(root)],
+    }) as { code: string };
+
+    expect(code.match(/\("div", \{\s*"data-esqia-file"/g)).toHaveLength(3);
+    expect(code).toMatch(/\("div", \{\s*"data-esqia-samples"/);
+    expect(code).not.toMatch(/_components\.div, \{\s*"data-esqia/);
   });
 
   it("marks nothing when the file no longer matches", () => {
