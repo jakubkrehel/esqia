@@ -199,13 +199,12 @@ function markToMdast(mark: Mark): PhrasingContent {
       return { children: [], type: "strong" };
     case "italic":
       return { children: [], type: "emphasis" };
-    case "link":
-      return {
-        children: [],
-        title: mark.attrs.title || null,
-        type: "link",
-        url: mark.attrs.href,
-      };
+    case "link": {
+      const { href, reference, title } = mark.attrs;
+      return reference?.url === href
+        ? { ...reference, children: [], type: "linkReference" }
+        : { children: [], title: title || null, type: "link", url: href };
+    }
     default:
       return {
         children: [],

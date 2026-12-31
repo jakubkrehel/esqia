@@ -218,6 +218,18 @@ describe("reading a file the page is behind", () => {
     ]);
   });
 
+  it("leads to a version that newer ones followed", async () => {
+    vi.useFakeTimers();
+    const { applied, close, edits, type } = setup();
+    type("Longer first.");
+    await vi.advanceTimersByTimeAsync(800);
+    type("Short.");
+    await close();
+    const path = edits.pathBetween("a.mdx", "initial", applied[0]?.hash ?? "");
+
+    expect(path?.map(second)).toEqual({ end: 31, start: 24 });
+  });
+
   it("has no path from a version it never wrote", async () => {
     const { close, edits, type } = setup();
     type("Changed.");

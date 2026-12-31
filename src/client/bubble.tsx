@@ -8,6 +8,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import type { ClientConfig } from "../shared/config";
+import { type Format, formatOf } from "../shared/markdown";
 import { Anchored } from "./anchored";
 import { markOpen } from "./editor";
 import { BoldIcon, CodeLargeIcon, ItalicIcon, LinkIcon } from "./icons";
@@ -53,6 +54,7 @@ export function Bubble({ run, config }: { run: Run; config: ClientConfig }) {
         config={config}
         draft={draft}
         editor={editor}
+        format={formatOf(run.file)}
         linkField={linkField}
         setDraft={setDraft}
       />
@@ -64,12 +66,14 @@ function BubbleContent({
   config,
   draft,
   editor,
+  format,
   linkField,
   setDraft,
 }: {
   config: ClientConfig;
   draft: string | null;
   editor: Run["editor"];
+  format: Format;
   linkField: RefObject<HTMLInputElement | null>;
   setDraft: (value: string | null) => void;
 }) {
@@ -98,9 +102,9 @@ function BubbleContent({
     const instance = type.create({
       close: `</${mark.tag}>`,
       name: mark.tag,
-      open: markOpen(mark),
+      open: markOpen(mark, format),
     });
-    const active = editor.isActive("jsx", { open: markOpen(mark) });
+    const active = editor.isActive("jsx", { open: markOpen(mark, format) });
     editor
       .chain()
       .focus()
@@ -136,7 +140,7 @@ function BubbleContent({
         button(
           mark.name,
           mark.name,
-          editor.isActive("jsx", { open: markOpen(mark) }),
+          editor.isActive("jsx", { open: markOpen(mark, format) }),
           () => toggleJsxMark(mark)
         )
       )}

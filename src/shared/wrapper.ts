@@ -12,6 +12,8 @@ export const WRAPPER = {
 
 export const BLOCK_SELECTOR = `[${WRAPPER.file}]`;
 export const LIVE_SELECTOR = `${BLOCK_SELECTOR}:not([${WRAPPER.removed}])`;
+export const EDITOR_SELECTOR = ".esqia-editor";
+export const PREVIEW = "data-esqia-preview";
 export const SAMPLES = "data-esqia-samples";
 
 export interface WrapperFields {

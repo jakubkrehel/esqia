@@ -1,19 +1,17 @@
 import { createRoot } from "react-dom/client";
 import { clientConfig } from "../shared/config";
-import type { Backend } from "./api";
+import { type Backend, nextBackend } from "./api";
 import { Chrome } from "./chrome";
 import { demoHost } from "./demo-page";
 import type { EsqiaProps } from "./index";
 import { liveHost } from "./live-host";
 import { CHROME_CSS, PAGE_CSS } from "./styles";
 
-type MountOptions = Pick<EsqiaProps, "toolbar"> &
-  (
-    | { backend?: undefined; demo: NonNullable<EsqiaProps["demo"]> }
-    | { backend: Backend; demo?: undefined }
-  );
-
-export function mount({ backend, demo, toolbar }: MountOptions) {
+export function mount({
+  backend = nextBackend(),
+  demo,
+  toolbar,
+}: EsqiaProps & { backend?: Backend }) {
   const editingHost = demo
     ? demoHost(demo.sources, clientConfig(demo))
     : liveHost(backend);

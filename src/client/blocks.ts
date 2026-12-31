@@ -9,6 +9,7 @@ import {
 
 export interface Block extends WrapperFields {
   el: HTMLElement;
+  text: string | null;
 }
 
 export function readBlock(el: HTMLElement): Block {
@@ -17,6 +18,7 @@ export function readBlock(el: HTMLElement): Block {
     end: Number(el.getAttribute(WRAPPER.end)),
     file: el.getAttribute(WRAPPER.file) ?? "",
     start: Number(el.getAttribute(WRAPPER.start)),
+    text: el.textContent,
     type: (el.getAttribute(WRAPPER.type) ?? "block") as BlockType,
     version: el.getAttribute(WRAPPER.version) ?? "",
   };
@@ -83,7 +85,7 @@ export function moveIntent(block: Block, target: Block | null): Intent {
     blocks: fileBlocks(block.file).map(rangeOf),
     kind: "move",
     range: rangeOf(block),
-    target: target && rangeOf(readBlock(target.el)),
+    target: target && rangeOf(target),
   };
 }
 

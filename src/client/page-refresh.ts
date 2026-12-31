@@ -1,136 +1,179 @@
-import { BLOCK_SELECTOR, WRAPPER } from "../shared/wrapper";
+import {
+  BLOCK_SELECTOR,
+  EDITOR_SELECTOR,
+  SAMPLES,
+  WRAPPER,
+} from "../shared/wrapper";
+import { patchPage } from "./patch-page";
 
-const EDITOR = ".esqia-editor";
-const STAMPS = Object.values(WRAPPER);
+const SCRIPTS =
+  'script:not([type]), script[type="module"], script[type$="javascript"]';
+const STYLES = 'link[rel="stylesheet"], style[data-vite-dev-id]';
+const COMPONENTS = `[${WRAPPER.type}="block"]:not(:has(> :is(astro-island, blockquote, hr, ol, table, ul)))`;
+const BEFORE_BLOCK = `:has(+ :is(br, ${BLOCK_SELECTOR}, [${SAMPLES}]))`;
+const ERROR_OVERLAY = "vite-error-overlay";
+const QUIET_FOR = 300;
+const LEAVES_WITHIN = 10_000;
+
+interface Browser {
+  load: (url: string) => Promise<Document | null>;
+  reload: () => void;
+}
+
+const browser: Browser = {
+  load: loadPage,
+  reload: () => location.reload(),
+};
 
 export class PageRefresh {
-  private readonly written = new Set<string>();
-  private running = false;
+  private readonly browser: Browser;
+  private readonly leaving = new Promise<void>((resolve) => {
+    addEventListener("beforeunload", () => {
+      this.leftAt = Date.now();
+      resolve();
+    });
+  });
+  private shown?: Promise<Document | null>;
+  private url = location.href;
+  private changed = false;
+  private outdated = false;
+  private refreshing = false;
   private again = false;
+  private reloading = false;
+  private leftAt = Number.NEGATIVE_INFINITY;
 
-  wrote(hash: string) {
-    this.written.add(hash);
+  constructor(host = browser) {
+    this.browser = host;
   }
 
-  async request() {
-    if (this.running) {
+  prepare(): Promise<Document | null> {
+    if (!this.shown) {
+      this.url = location.href;
+      this.shown = this.browser.load(this.url);
+    }
+    return this.shown;
+  }
+
+  readyToSave(): Promise<unknown> {
+    return Promise.race([this.prepare(), this.leaving]);
+  }
+
+  navigating() {
+    this.leftAt = Date.now();
+    this.changed = false;
+  }
+
+  navigated(page: Document) {
+    this.leftAt = Number.NEGATIVE_INFINITY;
+    this.url = location.href;
+    this.shown &&= Promise.resolve(page);
+    if (this.changed) {
+      void this.request();
+    }
+  }
+
+  restored() {
+    this.leftAt = Number.NEGATIVE_INFINITY;
+    void this.request(true);
+  }
+
+  async request(codeChanged = false) {
+    this.changed = true;
+    this.outdated ||= codeChanged;
+    if (this.refreshing) {
       this.again = true;
       return;
     }
-    this.running = true;
+    this.refreshing = true;
     try {
       do {
         this.again = false;
-        if (!(await this.refresh())) {
-          location.reload();
-          return;
-        }
+        await this.refresh();
       } while (this.again);
     } finally {
-      this.running = false;
+      this.refreshing = false;
+    }
+    if (this.outdated && !this.reloading) {
+      await this.reload();
     }
   }
 
-  private async refresh(): Promise<boolean> {
-    const response = await fetch(location.href, { cache: "no-store" });
-    if (!response.ok) {
-      return false;
+  private async refresh() {
+    const { shown } = this;
+    const before = await shown;
+    const after = before && (await this.browser.load(this.url));
+    if (shown !== this.shown) {
+      return;
     }
-    const next = new DOMParser().parseFromString(
-      await response.text(),
-      "text/html"
-    );
-    const version = next
-      .querySelector(BLOCK_SELECTOR)
-      ?.getAttribute(WRAPPER.version);
-    const ours =
-      document.querySelector(EDITOR) !== null ||
-      (version && this.written.has(version));
-    return Boolean(ours) && swapBlocks(document, next);
-  }
-}
-
-export function swapBlocks(page: Document, next: Document): boolean {
-  const from = blockContainer(page);
-  const to = blockContainer(next);
-  if (!(from && to)) {
-    return false;
-  }
-
-  const current = [...from.childNodes].filter((node) => !isEditor(node));
-  const reusable = new Map<string, ChildNode[]>();
-  for (const node of current) {
-    const key = contentKey(node);
-    reusable.set(key, [...(reusable.get(key) ?? []), node]);
-  }
-  const children = [...to.childNodes].map((node) => {
-    const kept = reusable.get(contentKey(node))?.shift();
-    if (!kept) {
-      return page.importNode(node, true);
+    if (!after) {
+      this.outdated ||= !(before && isEditing());
+      return;
     }
-    copyStamps(node, kept);
-    return kept;
-  });
-
-  const kept = new Set<Node>(children);
-  const stale = current.filter((node) => !kept.has(node));
-  if (stale.some((n) => n instanceof Element && n.querySelector(EDITOR))) {
-    return false;
+    this.shown = Promise.resolve(after);
+    const patched = patchPage(before, after);
+    this.outdated ||= !patched || needsLoading(before, after);
+    document.querySelector(ERROR_OVERLAY)?.remove();
   }
 
-  for (const node of stale) {
-    node.remove();
-  }
-  let place = skipEditor(from.firstChild);
-  for (const child of children) {
-    if (child === place) {
-      place = skipEditor(child.nextSibling);
-    } else if (place) {
-      place.before(child);
-    } else {
-      from.append(child);
-    }
-  }
-  return true;
-}
-
-function isEditor(node: Node): boolean {
-  return node instanceof Element && node.matches(EDITOR);
-}
-
-function skipEditor(from: ChildNode | null): ChildNode | null {
-  let node = from;
-  while (node && isEditor(node)) {
-    node = node.nextSibling;
-  }
-  return node;
-}
-
-function blockContainer(page: Document): Element | null {
-  const blocks = [...page.querySelectorAll(BLOCK_SELECTOR)];
-  let container = blocks[0]?.parentElement ?? null;
-  while (container && !blocks.every((block) => container?.contains(block))) {
-    container = container.parentElement;
-  }
-  return container;
-}
-
-function contentKey(node: Node): string {
-  if (!(node instanceof Element)) {
-    return `${node.nodeType}:${node.nodeValue}`;
-  }
-  return node.matches(BLOCK_SELECTOR)
-    ? `${node.getAttribute(WRAPPER.type)}:${node.innerHTML}`
-    : node.outerHTML;
-}
-
-function copyStamps(from: Node, to: Node) {
-  if (from instanceof Element && to instanceof Element) {
-    for (const name of STAMPS) {
-      const value = from.getAttribute(name);
-      if (value !== null) {
-        to.setAttribute(name, value);
+  private async reload() {
+    this.reloading = true;
+    while (this.isBusy()) {
+      await pause();
+      if (!this.isBusy()) {
+        await pause();
       }
     }
+    this.reloading = false;
+    this.browser.reload();
   }
+
+  private isBusy(): boolean {
+    return (
+      isEditing() ||
+      document.querySelector(":active") !== null ||
+      Date.now() - this.leftAt < LEAVES_WITHIN
+    );
+  }
+}
+
+function pause(): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, QUIET_FOR);
+  });
+}
+
+export async function loadPage(url: string): Promise<Document | null> {
+  try {
+    const response = await fetch(url, { cache: "reload" });
+    return response.status < 500
+      ? new DOMParser().parseFromString(await response.text(), "text/html")
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function isEditing(): boolean {
+  return document.querySelector(EDITOR_SELECTOR) !== null;
+}
+
+function needsLoading(before: Document, after: Document): boolean {
+  const loaded = new Set(assetsOf(before));
+  const count = (page: Document) =>
+    [...page.querySelectorAll(COMPONENTS)].filter(
+      (el) => el.hasChildNodes() || !el.matches(BEFORE_BLOCK)
+    ).length;
+  return (
+    count(after) > count(before) ||
+    assetsOf(after).some((asset) => !loaded.has(asset))
+  );
+}
+
+function assetsOf(page: Document): string[] {
+  return [
+    ...[...page.querySelectorAll(SCRIPTS)].map((el) => el.outerHTML),
+    ...[...page.querySelectorAll<HTMLElement>(STYLES)].map(
+      (el) => el.dataset.viteDevId ?? el.outerHTML
+    ),
+  ];
 }

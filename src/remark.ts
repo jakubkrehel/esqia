@@ -1,9 +1,9 @@
 import path from "node:path";
-import type { Code, List, Root, RootContent } from "mdast";
+import type { Root, RootContent } from "mdast";
 import type { MdxJsxAttribute, MdxJsxFlowElement } from "mdast-util-mdx-jsx";
 import type { VFile } from "vfile";
 import { hashSource } from "./shared/hash";
-import { blockFields } from "./shared/source-blocks";
+import { blockFields, sampleBlocks } from "./shared/source-blocks";
 import { SAMPLES, WRAPPER, wrapperAttributes } from "./shared/wrapper";
 
 export { hashSource } from "./shared/hash";
@@ -52,29 +52,12 @@ const displayContents: MdxJsxAttribute = {
   },
 };
 
-const sampleList = (ordered: boolean): List => ({
-  children: [
-    {
-      children: [
-        { children: [{ type: "text", value: "Item" }], type: "paragraph" },
-      ],
-      spread: false,
-      type: "listItem",
-    },
-  ],
-  ordered,
-  spread: false,
-  type: "list",
-});
-
-const sampleCode: Code = { type: "code", value: "code" };
-
 const samples = (): MdxJsxFlowElement => ({
   attributes: [
     attribute(SAMPLES, ""),
     { name: "hidden", type: "mdxJsxAttribute", value: null },
   ],
-  children: [sampleList(false), sampleList(true), sampleCode],
+  children: sampleBlocks(),
   name: "div",
   type: "mdxJsxFlowElement",
 });

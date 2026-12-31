@@ -67,20 +67,23 @@ export function moveOps(
   block: BlockRange,
   target: BlockRange | null
 ): Op[] {
-  const text = source.slice(block.start, block.end);
+  const text = source.slice(indentStart(source, block.start), block.end);
   const [removal] = removeOps(source, block);
-  const insertAt = target
-    ? target.start
-    : (blocks.at(-1)?.end ?? source.length);
-  if (!removal || (insertAt >= removal.start && insertAt <= removal.end)) {
+  const last = blocks.at(-1)?.end ?? source.length;
+  const start = target ? lineStart(source, target.start) : last;
+  const end = target ? indentStart(source, target.start) : last;
+  if (!removal || (start >= removal.start && start <= removal.end)) {
     return [];
   }
 
   return [
     removal,
-    target
-      ? { end: insertAt, expected: "", start: insertAt, text: `${text}\n\n` }
-      : { end: insertAt, expected: "", start: insertAt, text: `\n\n${text}` },
+    {
+      end,
+      expected: source.slice(start, end),
+      start,
+      text: target ? `${text}\n\n` : `\n\n${text}`,
+    },
   ];
 }
 
@@ -96,15 +99,26 @@ export function removeOps(
   while (end < source.length && /\s/.test(source[end] ?? "")) {
     end++;
   }
-  let text = "\n\n";
-  if (end === source.length) {
-    text = "\n";
-  } else if (start === 0) {
-    text = "";
+  let text = "\n";
+  if (end < source.length) {
+    end = indentStart(source, end);
+    text = start === 0 ? "" : "\n\n";
   }
   const expected =
     source.slice(start, range.start) + block + source.slice(range.end, end);
   return expected === text ? [] : [{ end, expected, start, text }];
+}
+
+function lineStart(source: string, start: number): number {
+  const line = source.lastIndexOf("\n", start - 1) + 1;
+  return source.slice(line, start).trim() === "" ? line : start;
+}
+
+const INDENT_MATTERS = /^(?: {4}|\t|\s*(?:(?:[-*+]|\d+[.)])\s|`{3}|~{3}))/;
+
+function indentStart(source: string, start: number): number {
+  const line = lineStart(source, start);
+  return INDENT_MATTERS.test(source.slice(line)) ? line : start;
 }
 
 export function mapRange(ops: Op[], range: BlockRange): BlockRange | null {

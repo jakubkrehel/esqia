@@ -2,7 +2,7 @@ import type { Root } from "mdast";
 import type { Path } from "../shared/ops";
 import { SAMPLES } from "../shared/wrapper";
 import { type Block, pageWrappers, readBlock } from "./blocks";
-import { sliceOf } from "./parse-run";
+import { pairTags, sliceOf } from "./parse-run";
 
 export interface Rendered {
   contentDOM?: HTMLElement;
@@ -208,16 +208,22 @@ function renderedComponents(
     ) {
       continue;
     }
-    const inline = node.children.filter((child) => child.type !== "text");
+    const inline = pairTags(node.children).filter(
+      ({ type }) => type !== "text"
+    );
     const children = [...rendered.children];
     if (inline.length !== children.length) {
       continue;
     }
     inline.forEach((child, index) => {
       const element = children[index];
-      if (
-        !(child.type === "mdxJsxTextElement" && element instanceof HTMLElement)
-      ) {
+      if (!(element instanceof HTMLElement)) {
+        return;
+      }
+      if (child.type === "jsxWrap") {
+        marks.set(child.open, element);
+      }
+      if (child.type !== "mdxJsxTextElement") {
         return;
       }
       const open = child.position?.start.offset;
@@ -281,20 +287,13 @@ function textTemplate(sample: HTMLElement): Rendered {
     ) {
       break;
     }
-    removeBlankText(holder);
+    if (only.tagName === "P") {
+      holder.replaceChildren(...holder.children);
+    }
     holder = only;
   }
   holder.replaceChildren();
   return { contentDOM: holder, dom };
-}
-
-function removeBlankText(el: HTMLElement) {
-  const blank = [...el.childNodes].filter(
-    (child) => child.nodeType === 3 && !child.textContent?.trim()
-  );
-  for (const text of blank) {
-    text.remove();
-  }
 }
 
 function retag(rendered: Rendered, tag: string): Rendered {

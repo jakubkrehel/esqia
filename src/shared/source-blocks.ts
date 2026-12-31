@@ -1,4 +1,4 @@
-import type { RootContent } from "mdast";
+import type { Code, List, RootContent } from "mdast";
 import { blockType, formatOf, parseMdx } from "./markdown";
 import type { WrapperFields } from "./wrapper";
 
@@ -25,3 +25,24 @@ export function sourceBlocks(
     (node) => blockFields(node, file, version) ?? []
   );
 }
+
+const sampleList = (ordered: boolean): List => ({
+  children: [
+    {
+      children: [
+        { children: [{ type: "text", value: "Item" }], type: "paragraph" },
+      ],
+      spread: false,
+      type: "listItem",
+    },
+  ],
+  ordered,
+  spread: false,
+  type: "list",
+});
+
+export const sampleBlocks = (): (Code | List)[] => [
+  sampleList(false),
+  sampleList(true),
+  { type: "code", value: "code" },
+];

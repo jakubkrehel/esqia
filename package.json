@@ -1,10 +1,11 @@
 {
   "name": "esqia",
   "version": "0.2.11",
-  "description": "Edit your MDX from the rendered page while you write. A dev-only editor for Next.js.",
+  "description": "Edit your Markdown and MDX from the rendered page while you write. A dev-only editor for Next.js and Astro.",
   "keywords": [
     "mdx",
     "next",
+    "astro",
     "editor",
     "markdown",
     "wysiwyg",
@@ -113,7 +114,7 @@
   },
   "peerDependencies": {
     "@astrojs/markdown-satteri": ">=0.5.0",
-    "astro": ">=7.0.0",
+    "astro": ">=7.5.0",
     "next": ">=15.0.0",
     "react": ">=19.0.0",
     "react-dom": ">=19.0.0"

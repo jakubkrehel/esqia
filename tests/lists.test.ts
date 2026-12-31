@@ -5,7 +5,12 @@ import { createExtensions } from "../src/client/editor";
 import { parseRun } from "../src/client/parse-run";
 import { serializeBlock, serializeRun } from "../src/client/serialize-run";
 import type { Templates } from "../src/client/templates";
-import { blockType, detectStyle, parseMdx } from "../src/shared/markdown";
+import {
+  blockType,
+  detectStyle,
+  type Format,
+  parseMdx,
+} from "../src/shared/markdown";
 
 const schema = getSchema(
   createExtensions({
@@ -16,8 +21,8 @@ const schema = getSchema(
   })
 );
 
-const typeOf = (source: string) => {
-  const [node] = parseMdx(source).children;
+const typeOf = (source: string, format?: Format) => {
+  const [node] = parseMdx(source, format).children;
   return node ? blockType(node) : null;
 };
 
@@ -34,6 +39,8 @@ describe("lists", () => {
     expect(typeOf("- one\n  - nested")).toBe("block");
     expect(typeOf("- one\n\n  second paragraph")).toBe("block");
     expect(typeOf("- [ ] task\n- [x] done")).toBe("block");
+    expect(typeOf("- [ ] task\n- [x] done", "md")).toBe("block");
+    expect(typeOf("- plain\n- [x] done", "md")).toBe("block");
   });
 
   it("writes an untouched list back byte for byte", () => {

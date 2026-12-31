@@ -1,10 +1,11 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { RootContent } from "mdast";
 import type { MdastPluginDefinition } from "satteri";
+import { canEdit } from "./server/server";
 import { hashSource } from "./shared/hash";
-import { blockFields } from "./shared/source-blocks";
+import { blockFields, sampleBlocks } from "./shared/source-blocks";
 import { SAMPLES, WRAPPER, wrapperAttributes } from "./shared/wrapper";
 
 const div = (hProperties: Record<string, string>, children: unknown[] = []) =>
@@ -13,26 +14,6 @@ const div = (hProperties: Record<string, string>, children: unknown[] = []) =>
     data: { hName: "div", hProperties },
     type: "esqiaBlock",
   }) as never;
-
-const text = (value: string) => ({ type: "text", value });
-const sampleList = (ordered: boolean) => ({
-  children: [
-    {
-      children: [{ children: [text("Item")], type: "paragraph" }],
-      spread: false,
-      type: "listItem",
-    },
-  ],
-  ordered,
-  spread: false,
-  type: "list",
-});
-const samples = () =>
-  div({ [SAMPLES]: "", hidden: "hidden" }, [
-    sampleList(false),
-    sampleList(true),
-    { type: "code", value: "code" },
-  ]);
 
 export function bodyOffset(file: string, body: string): number | null {
   const trimmed = body.trimStart();
@@ -43,15 +24,19 @@ export function bodyOffset(file: string, body: string): number | null {
 export function satteriEsqia(root: string): MdastPluginDefinition {
   return {
     before(tree, ctx) {
-      if (!ctx.fileURL || tree.type !== "root") {
+      if (ctx.fileURL?.protocol !== "file:" || tree.type !== "root") {
         return;
       }
       const file = fileURLToPath(ctx.fileURL);
+      if (!(canEdit(root, file) && existsSync(file))) {
+        return;
+      }
       const source = readFileSync(file, "utf8");
       const offset = bodyOffset(source, ctx.source);
       if (offset === null) {
         return;
       }
+      const linesBefore = source.slice(0, offset).split("\n").length - 1;
       const relative = path.relative(root, file).split(path.sep).join("/");
       const version = hashSource(source);
 
@@ -69,7 +54,7 @@ export function satteriEsqia(root: string): MdastPluginDefinition {
             })
           ),
           [WRAPPER.line]: String(
-            source.slice(0, fields.start + offset).split("\n").length
+            linesBefore + (node.position?.start.line ?? 1)
           ),
           style: "display: contents",
         });
@@ -80,7 +65,10 @@ export function satteriEsqia(root: string): MdastPluginDefinition {
           ctx.wrapNode(node, wrapper);
         }
       }
-      ctx.appendChild(tree, samples());
+      ctx.appendChild(
+        tree,
+        div({ [SAMPLES]: "", hidden: "hidden" }, sampleBlocks())
+      );
     },
     name: "esqia",
     options: { position: true },

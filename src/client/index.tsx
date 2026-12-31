@@ -1,6 +1,5 @@
 import { useEffect } from "react";
 import type { EsqiaOptions } from "../shared/config";
-import { openWithNext, sidecarBackend } from "./api";
 import { pageHasBlocks, watchBlocks } from "./watch-blocks";
 
 export interface EsqiaProps {
@@ -8,14 +7,11 @@ export interface EsqiaProps {
   toolbar?: string;
 }
 
-const url = process.env.NEXT_PUBLIC_ESQIA_URL;
-const token = process.env.NEXT_PUBLIC_ESQIA_TOKEN ?? "";
-const sidecar = url ? sidecarBackend(url, token, openWithNext) : undefined;
+const configured = Boolean(process.env.NEXT_PUBLIC_ESQIA_URL);
 
 export function Esqia({ demo, toolbar }: EsqiaProps) {
   useEffect(() => {
-    const source = demo ? { demo } : sidecar && { backend: sidecar };
-    if (!source) {
+    if (!(demo || configured)) {
       return;
     }
     const closing = new AbortController();
@@ -26,7 +22,7 @@ export function Esqia({ demo, toolbar }: EsqiaProps) {
       unwatch();
       const { mount } = await import("./mount");
       if (!closing.signal.aborted) {
-        closing.signal.addEventListener("abort", mount({ ...source, toolbar }));
+        closing.signal.addEventListener("abort", mount({ demo, toolbar }));
       }
     };
     const unwatch = watchBlocks(load);

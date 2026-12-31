@@ -103,6 +103,50 @@ describe("ops", () => {
     });
   });
 
+  it.each(["  - One\n  - Two", "    code\n    more", "  ```js\n  code\n  ```"])(
+    "keeps the indentation of %j when blocks move or go",
+    (block) => {
+      const text = `First.\n\n${block}\n\nLast.\n`;
+      const ranges = parseMdx(text, "md").children.map(({ position }) => ({
+        end: position?.end.offset ?? 0,
+        start: position?.start.offset ?? 0,
+      }));
+      const [first, indented, last] = ranges;
+      const write = (ops: Parameters<typeof applyOps>[1]) =>
+        applyOps(text, ops) as { source: string };
+
+      expect(write(removeOps(text, first)).source).toBe(`${block}\n\nLast.\n`);
+      expect(write(moveOps(text, ranges, indented, first)).source).toBe(
+        `${block}\n\nFirst.\n\nLast.\n`
+      );
+      expect(write(moveOps(text, ranges, last, indented)).source).toBe(
+        `First.\n\nLast.\n\n${block}\n`
+      );
+    }
+  );
+
+  it("keeps an indented paragraph out of the list above it", () => {
+    const list = "- One\n- Two";
+    const text = `${list}\n\nMiddle.\n\n  Indented.\n\nLast.\n`;
+    const ranges = parseMdx(text).children.map(({ position }) => ({
+      end: position?.end.offset ?? 0,
+      start: position?.start.offset ?? 0,
+    }));
+    const [, middle, indented, last] = ranges;
+    const write = (ops: Parameters<typeof applyOps>[1]) =>
+      applyOps(text, ops) as { source: string };
+
+    expect(write(removeOps(text, middle)).source).toBe(
+      `${list}\n\nIndented.\n\nLast.\n`
+    );
+    expect(write(moveOps(text, ranges, indented, middle)).source).toBe(
+      `${list}\n\nIndented.\n\nMiddle.\n\nLast.\n`
+    );
+    expect(write(moveOps(text, ranges, last, indented)).source).toBe(
+      `${list}\n\nMiddle.\n\nLast.\n\nIndented.\n`
+    );
+  });
+
   it("removes a span with the gap around it", () => {
     const remove = (text: string, start: number, end = start) => {
       const result = applyOps(text, removeOps(text, { end, start }));

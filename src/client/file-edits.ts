@@ -75,11 +75,13 @@ export class FileEdits {
     for (const { before, ops, version: after } of (
       this.written.get(file) ?? []
     ).toReversed()) {
-      if (at === version || after !== at) {
+      if (at === version) {
         break;
       }
-      steps.unshift({ ops, version: after });
-      at = before;
+      if (after === at) {
+        steps.unshift({ ops, version: after });
+        at = before;
+      }
     }
     return at === version ? new Path(version, steps) : null;
   }

@@ -27,6 +27,7 @@ export interface Backend {
   ) => Promise<MutationResult & { ops: Op[] }>;
   open?: (file: string, line: number) => Promise<void>;
   redo: (file: string) => Promise<MutationResult>;
+  refresh?: () => void;
   revert: () => Promise<{ reverted: string[]; skipped: string[] }>;
   source: (file: string) => Promise<{ source: string; hash: string }>;
   undo: (file: string) => Promise<MutationResult>;
@@ -47,7 +48,7 @@ const launch = async (file: string, request: string) => {
   }
 };
 
-export const openWithNext: OpenFile = (file, line) => {
+const openWithNext: OpenFile = (file, line) => {
   const params = new URLSearchParams({
     column1: "1",
     file,
@@ -56,10 +57,12 @@ export const openWithNext: OpenFile = (file, line) => {
   return launch(file, `/__nextjs_launch-editor?${params}`);
 };
 
-export const openWithVite: OpenFile = (file, line) => {
-  const params = new URLSearchParams({ file: `${file}:${line}:1` });
-  return launch(file, `/__open-in-editor?${params}`);
-};
+export const openWithVite =
+  (root: string): OpenFile =>
+  (file, line) => {
+    const params = new URLSearchParams({ file: `${root}/${file}:${line}:1` });
+    return launch(file, `/__open-in-editor?${params}`);
+  };
 
 export function sidecarBackend(
   address: string,
@@ -104,3 +107,10 @@ export function sidecarBackend(
     undo: (file) => request<MutationResult>("/undo", post({ file })),
   };
 }
+
+export const nextBackend = () =>
+  sidecarBackend(
+    process.env.NEXT_PUBLIC_ESQIA_URL ?? "",
+    process.env.NEXT_PUBLIC_ESQIA_TOKEN ?? "",
+    openWithNext
+  );

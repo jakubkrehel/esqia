@@ -1,4 +1,4 @@
-import { WRAPPER } from "../shared/wrapper";
+import { PREVIEW, WRAPPER } from "../shared/wrapper";
 import type { Backend } from "./api";
 import { type Block, fileBlocks, hideBlock, showBlock } from "./blocks";
 import { LivePage, type LivePages } from "./live-page";
@@ -74,11 +74,13 @@ class OpenPages implements LivePages {
 }
 
 const pages = new OpenPages();
+const unrefreshed = new Set<() => void>();
 
 export const liveHost = (backend: Backend): EditingHost => ({
   backend,
   sync: {
     applied: (edit) => pages.track(edit),
+    caughtUp: backend.refresh && catchesUp(backend.refresh),
     moving: (block, target) => previewed(block, previewMove(block, target)),
     open: (opening) => pages.open(opening),
     refreshes: true,
@@ -86,9 +88,22 @@ export const liveHost = (backend: Backend): EditingHost => ({
       hideBlock(block.el);
       return previewed(block, () => showBlock(block.el));
     },
-    reverted: () => undefined,
+    reverted: () => {
+      for (const restore of unrefreshed) {
+        restore();
+      }
+    },
   },
 });
+
+function catchesUp(refresh: () => void) {
+  return ({ el, version }: Block) =>
+    new Promise<boolean>((resolve) => {
+      onRefresh(el, version, () => resolve(true));
+      setTimeout(() => resolve(false), STALLED_AFTER);
+      refresh();
+    });
+}
 
 function previewed({ el }: Block, restore: () => void): Preview {
   return (writtenAt) => {
@@ -107,12 +122,17 @@ function onRefresh(el: HTMLElement, version: string, then: () => void) {
     then();
     return;
   }
+  const done = () => {
+    unwatch();
+    unrefreshed.delete(done);
+    then();
+  };
   const unwatch = watchBlocks(() => {
     if (refreshed()) {
-      unwatch();
-      then();
+      done();
     }
   });
+  unrefreshed.add(done);
 }
 
 function previewMove(block: Block, target: Block | null): () => void {
@@ -120,6 +140,7 @@ function previewMove(block: Block, target: Block | null): () => void {
   for (const name of Object.values(WRAPPER)) {
     copy.removeAttribute(name);
   }
+  copy.setAttribute(PREVIEW, "");
   if (target) {
     target.el.before(copy);
   } else {

@@ -49,15 +49,15 @@ export default defineConfig({
 });
 ```
 
-It edits `.md` and `.mdx` files, and needs the Sätteri Markdown processor.
+It edits `.md` and `.mdx` files that use the site's `markdown.processor`. That has to be Sätteri, Astro's default, so sites with remark or rehype plugins aren't supported. Options go in the integration. To edit from another device, set `esqia({ remote: true })` and run `astro dev --host`.
 
-In development each block is wrapped in a `display: contents` element, so space blocks with `gap`, or let selectors like `.prose > * + *` reach through `[data-esqia-file]`.
+In development each block is wrapped in a `display: contents` element, so space blocks with `gap`, or let selectors like `.prose > * + *` reach through `[data-esqia-file]`. Plugins that go through the document's top-level nodes see these elements too.
 
 ## Usage
 
-Press ⌘⌥E, click into any markdown on the page and edit it. The change is saved to its file.
+Press ⌘⌥E, click into any markdown on the page and edit it. The change is saved to its file, as Markdown in `.md` files and as MDX in `.mdx` files.
 
-Esqia only runs in development. It requires React 19 and either Next.js 15 or Astro 7, or later.
+Esqia only runs in development. It requires React 19 and either Next.js 15 or Astro 7.5, or later.
 
 Options, shortcuts and a live demo are available at [esqia.jakub.kr](https://esqia.jakub.kr).
 

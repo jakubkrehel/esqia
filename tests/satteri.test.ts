@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -10,8 +10,9 @@ const root = mkdtempSync(path.join(tmpdir(), "esqia-satteri-"));
 const matter = "---\ntitle: Ünï 😀\n---\n\n";
 const body = "# Héllo 😀\n\nFirst.\n\n<div>\n\nSecond.\n\n</div>\n";
 
-function render(source: string, rendered: string) {
-  const file = path.join(root, "post.md");
+function render(source: string, rendered: string, name = "post.md") {
+  const file = path.join(root, name);
+  mkdirSync(path.dirname(file), { recursive: true });
   writeFileSync(file, source);
   const { html } = markdownToHtml(rendered, {
     fileURL: pathToFileURL(file),
@@ -57,6 +58,27 @@ describe("satteriEsqia", () => {
 
   it("marks nothing when the file no longer matches", () => {
     expect(render("Changed.\n", body)).not.toContain("data-esqia-file");
+  });
+
+  it.each([
+    "https://example.com/post.md",
+    pathToFileURL(path.join(root, "missing.md")).href,
+  ])("marks nothing in text that isn't from a file (%s)", (href) => {
+    const { html } = markdownToHtml(body, {
+      fileURL: new URL(href),
+      mdastPlugins: [satteriEsqia(root)],
+    }) as { html: string };
+
+    expect(html).toContain("First.");
+    expect(html).not.toContain("data-esqia");
+  });
+
+  it.each([
+    `../${path.basename(root)}-beside/post.md`,
+    "node_modules/theme/post.md",
+    "post.markdown",
+  ])("marks nothing in %s, which can't be saved", (name) => {
+    expect(render(body, body, name)).not.toContain("data-esqia");
   });
 });
 

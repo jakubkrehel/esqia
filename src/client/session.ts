@@ -1,14 +1,18 @@
 import type { Editor } from "@tiptap/core";
 import type { ClientConfig } from "../shared/config";
 import type { Intent } from "../shared/ops";
-import { type Backend, errorText, type HistoryState } from "./api";
+import {
+  type Backend,
+  ConflictError,
+  errorText,
+  type HistoryState,
+} from "./api";
 import {
   type Block,
   editableBeside,
   editableBlockAt,
   firstFile,
   moveIntent,
-  readBlock,
   removeIntent,
 } from "./blocks";
 import { textRangeIn } from "./caret";
@@ -16,9 +20,11 @@ import { EditSequence, type Settle } from "./edit-sequence";
 import { FileEdits } from "./file-edits";
 import { edgePoint, firstVisibleBlock } from "./geometry";
 import {
+  follow,
   type Located,
   OpeningLocator,
   type OpenTarget,
+  pressed,
   type Selected,
 } from "./opening";
 import type { EditingHost, PageSync, Preview } from "./page";
@@ -29,6 +35,8 @@ export type { OpenTarget } from "./opening";
 
 const PAGE_BEHIND =
   "The page is behind the file. Wait for it to refresh, then try again.";
+
+const BLOCK_GONE = "The block left the page. Reopen it to keep going.";
 
 const NOTICE_FOR = 6000;
 
@@ -54,6 +62,19 @@ export const INITIAL_SESSION: SessionSnapshot = {
 
 function lineAt(source: string, offset: number) {
   return source.slice(0, offset).split("\n").length;
+}
+
+interface Asked {
+  selected: Selected;
+  target: OpenTarget;
+}
+
+function ask(target: OpenTarget): Asked {
+  const { block } = target;
+  return {
+    selected: target.at === "run" ? textRangeIn(block.el, target.caret) : null,
+    target: { ...target, block: pressed(block) },
+  };
 }
 
 function files(count: number) {
@@ -177,28 +198,21 @@ export class Session extends Store<SessionSnapshot> {
   };
 
   open(target: OpenTarget): Promise<Run | undefined> {
-    const selected =
-      target.at === "run" ? textRangeIn(target.block.el, target.caret) : null;
-    return this.openWhen(this.runSaved, () => ({ selected, target }));
+    const asked = ask(target);
+    return this.openWhen(this.runSaved, () => asked);
   }
 
   openAt(x: number, y: number): Promise<Run | undefined> {
     return this.openWhen(this.runClosed, () => {
       const under = document.elementFromPoint(x, y);
       const block = under && editableBlockAt(under);
-      const caret = { x, y };
-      return (
-        block && {
-          selected: textRangeIn(block.el, caret),
-          target: { at: "run", block, caret },
-        }
-      );
+      return block && ask({ at: "run", block, caret: { x, y } });
     });
   }
 
   private async openWhen(
     settle: Settle,
-    resolve: () => { selected: Selected; target: OpenTarget } | null
+    resolve: () => Asked | null
   ): Promise<Run | undefined> {
     const { config } = this.snapshot;
     if (!(config && this.editable)) {
@@ -214,7 +228,7 @@ export class Session extends Store<SessionSnapshot> {
     }
 
     try {
-      const located = await this.locate(asked.target, asked.selected);
+      const located = await this.locate(asked);
       if (!(this.editable && newest()) || located.state === "gone") {
         return;
       }
@@ -254,15 +268,13 @@ export class Session extends Store<SessionSnapshot> {
     }
   }
 
-  private async locate(
-    target: OpenTarget,
-    selected: Selected
-  ): Promise<Located> {
+  private async locate({ selected, target }: Asked): Promise<Located> {
     const located = await this.openings.locate(this.edits, target, selected);
     if (located.state !== "behind") {
       return located;
     }
     await this.runClosed();
+    await this.sync.caughtUp?.(located.block);
     return this.openings.locate(this.edits, target, selected);
   }
 
@@ -290,13 +302,18 @@ export class Session extends Store<SessionSnapshot> {
   }
 
   removeBlock(block: Block) {
-    return this.editShown(block, removeIntent, this.sync.removing(block));
+    return this.editShown(
+      pressed(block),
+      removeIntent,
+      this.sync.removing(block)
+    );
   }
 
   moveBlock(block: Block, target: Block | null) {
+    const before = target && pressed(target);
     return this.editShown(
-      block,
-      (fresh) => moveIntent(fresh, target),
+      pressed(block),
+      (fresh) => moveIntent(fresh, before && this.follow(before)),
       this.sync.moving(block, target)
     );
   }
@@ -306,33 +323,56 @@ export class Session extends Store<SessionSnapshot> {
     intent: (block: Block) => Intent,
     shown: Preview
   ): Promise<boolean> {
-    const version = await this.edit(block.el, intent);
+    const version = await this.edit(block, intent);
     shown(version);
     return version !== null;
   }
 
   private async edit(
-    el: HTMLElement,
+    block: Block,
     intent: (block: Block) => Intent
   ): Promise<string | null> {
     try {
-      const written = await this.sequence.write(async () => {
-        if (!el.isConnected) {
-          throw new Error("The block left the page. Reopen it to keep going.");
-        }
-        const block = readBlock(el);
-        const changed = await this.edits.apply(
-          block.file,
-          block.version,
-          intent(block)
-        );
-        this.lastFile = block.file;
-        return changed ? block.version : null;
-      }, this.runClosed);
+      const written = await this.sequence.write(
+        () => this.write(block, intent),
+        this.runClosed
+      );
       return written ?? null;
     } catch (error) {
       this.fail(errorText(error));
       return null;
+    }
+  }
+
+  private follow(block: Block): Block {
+    const shown = follow(this.edits, block);
+    if (!shown) {
+      throw new Error(block.el.isConnected ? PAGE_BEHIND : BLOCK_GONE);
+    }
+    return shown;
+  }
+
+  private async write(
+    asked: Block,
+    intent: (block: Block) => Intent
+  ): Promise<string | null> {
+    const block = this.follow(asked);
+    try {
+      const changed = await this.edits.apply(
+        block.file,
+        block.version,
+        intent(block)
+      );
+      this.lastFile = block.file;
+      return changed ? block.version : null;
+    } catch (error) {
+      if (
+        error instanceof ConflictError &&
+        (await this.sync.caughtUp?.(block))
+      ) {
+        return this.write(asked, intent);
+      }
+      throw error;
     }
   }
 
@@ -353,6 +393,7 @@ export class Session extends Store<SessionSnapshot> {
         const file = pending().at(-1) ?? this.lastFile ?? firstFile();
         if (file) {
           const { changes } = await apply(file);
+          this.sync.reverted();
           this.receiveChanges(changes);
         }
       }, this.runClosed);
