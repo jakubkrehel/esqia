@@ -125,6 +125,7 @@ export type ListMarkers = Pick<
 >;
 
 export interface MarkdownStyle {
+  definitions: string;
   emphasis: "*" | "_";
   lineEnding: string;
   smartypants: Smartypants;
@@ -177,6 +178,7 @@ export function detectStyle(
     }
   });
   return {
+    definitions: definitionSource(source, tree),
     emphasis: counts.emphasis._ > counts.emphasis["*"] ? "_" : "*",
     lineEnding: lineEnding(source),
     smartypants: false,
@@ -250,22 +252,59 @@ function identifierOf(label: string): string {
     .toLowerCase();
 }
 
-const ESCAPED_FOOTNOTE = /\\\[(?=\^[^\s\]]+\])/g;
-const ESCAPED_STRIKE = /(?<!\\)\\~(?!~~)/g;
-const BARE_ADDRESS = /\b(?:https?:\/\/(?=[\p{L}\p{N}])|www\.)[^\s<]+/giu;
-const ESCAPED_IN_ADDRESS = /\\(?=[*_[])/g;
+const ESCAPED_AMPERSAND = /(?<!\\)\\&(?![#a-zA-Z0-9]+;)/g;
 
-const text: Handle = (node, parent, state, info) => {
-  const value = defaultHandlers
-    .text(node, parent, state, info)
-    .replace(ESCAPED_FOOTNOTE, "[")
-    .replace(ESCAPED_STRIKE, "~");
-  return state.stack.includes("label")
-    ? value
-    : value.replace(BARE_ADDRESS, (address) =>
-        address.replace(ESCAPED_IN_ADDRESS, "")
-      );
+const root: Handle = (node, parent, state, info) => {
+  const { safe } = state;
+  state.safe = (value, config) =>
+    safe.call(state, value, config).replace(ESCAPED_AMPERSAND, "&");
+  return defaultHandlers.root(node, parent, state, info);
 };
+
+const ESCAPED_FOOTNOTE = /\\\[(\^[^\s\]]+?)\\?\]/g;
+const ESCAPED_STRIKE = /(?<!\\)\\~(?!~~)/g;
+
+const text: Handle = (node, parent, state, info) =>
+  defaultHandlers
+    .text(node, parent, state, info)
+    .replace(ESCAPED_FOOTNOTE, "[$1]")
+    .replace(ESCAPED_STRIKE, "~");
+
+const ADDRESS = /((?<![a-z])(?:https?:\/\/(?=[\p{L}\p{N}])|www\.)[^\s"<]+)/iu;
+const ESCAPE = /\\([!-/:-@[-`{-~])/g;
+const ESCAPED_BRACKET = /\\[[\]]/;
+
+function withBareAddresses(source: string, definitions: string): string {
+  const written = source.split(ADDRESS);
+  const bare = written.map((part, index) =>
+    index % 2 ? part.replace(ESCAPE, "$1") : part
+  );
+  const defined = ESCAPED_BRACKET.test(source) ? definitions : "";
+  const read = (parts: string[]) => meaningOf(defined + parts.join(""));
+  const meaning = bare.join("") === source ? null : read(written);
+  if (meaning === null) {
+    return source;
+  }
+  for (const [index, part] of bare.entries()) {
+    if (
+      part !== written[index] &&
+      read(written.with(index, part)) === meaning
+    ) {
+      written[index] = part;
+    }
+  }
+  return written.join("");
+}
+
+function meaningOf(source: string): string | null {
+  try {
+    return JSON.stringify(parseMdx(source), (key, value) =>
+      key === "position" || key === "data" ? undefined : value
+    );
+  } catch {
+    return null;
+  }
+}
 
 export function stringifyBlock(
   node: RootContent,
@@ -275,18 +314,28 @@ export function stringifyBlock(
   if (node.type === "raw") {
     return node.value;
   }
+  const bare =
+    (handle: Handle): Handle =>
+    (...args) =>
+      withBareAddresses(handle(...args), style.definitions);
   return toMarkdown({ children: [node], type: "root" } as Root, {
     ...markers,
     emphasis: style.emphasis,
     extensions: [mdxToMarkdown()],
     fence: "`",
     fences: true,
-    handlers: { jsxWrap, linkReference, raw, text } as never,
+    handlers: {
+      heading: bare(defaultHandlers.heading),
+      jsxWrap,
+      linkReference,
+      paragraph: bare(defaultHandlers.paragraph),
+      raw,
+      root,
+      text,
+    } as never,
     rule: "-",
     strong: style.strong,
   })
     .replace(/\n$/, "")
-
-    .replace(/\\&(?![#a-zA-Z0-9]+;)/g, "&")
     .replace(/\r?\n/g, style.lineEnding);
 }

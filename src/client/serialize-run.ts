@@ -100,50 +100,74 @@ export function orderOf(type: string, attrs?: Record<string, unknown>): number {
   return STYLES[type] ?? Number(attrs?.order ?? 0);
 }
 
-function canSplit({ type }: Mark): boolean {
-  return type.name in STYLES;
+interface Layer {
+  depth: number;
+  mark: Mark;
 }
 
-function reach(mark: Mark, nodes: PMNode[]): number {
-  const end = nodes.findIndex((node) => !mark.isInSet(node.marks));
+function layersOf(marks: readonly Mark[]): Layer[] {
+  return marks.map((mark, index) => ({
+    depth: timesIn(marks.slice(0, index + 1), mark),
+    mark,
+  }));
+}
+
+function marksOf(layers: Layer[]): Mark[] {
+  return layers.map(({ mark }) => mark);
+}
+
+function timesIn(marks: readonly Mark[], mark: Mark): number {
+  return marks.filter((other) => other.eq(mark)).length;
+}
+
+function canSplit({ mark }: Layer): boolean {
+  return mark.type.name in STYLES;
+}
+
+function reach({ depth, mark }: Layer, nodes: PMNode[]): number {
+  const end = nodes.findIndex((node) => timesIn(node.marks, mark) < depth);
   return end < 0 ? nodes.length : end;
 }
 
 function inlineToMdast(block: PMNode, style: MarkdownStyle): PhrasingContent[] {
   const root: PhrasingContent[] = [];
-  const stack: { mark: Mark; children: PhrasingContent[] }[] = [];
+  const stack: (Layer & { children: PhrasingContent[] })[] = [];
 
   const nodes: PMNode[] = [];
   block.forEach((child) => nodes.push(child));
 
   for (const [index, child] of nodes.entries()) {
     const rest = nodes.slice(index);
-    const closed = (mark: Mark) => !stack.some((open) => open.mark.eq(mark));
-    const marks = child.marks.filter((mark) => mark.type.name !== "code");
-    const whole = marks
-      .filter((mark) => closed(mark) && !canSplit(mark))
-      .map((mark) => reach(mark, rest));
+    const closed = ({ depth, mark }: Layer) =>
+      depth > timesIn(marksOf(stack), mark);
+    const layers = layersOf(
+      child.marks.filter((mark) => mark.type.name !== "code")
+    );
+    const whole = layers
+      .filter((layer) => closed(layer) && !canSplit(layer))
+      .map((layer) => reach(layer, rest));
     const needed = Math.max(1, ...whole);
     const ended = stack.findIndex(
-      ({ mark }) => reach(mark, rest) < (canSplit(mark) ? needed : 1)
+      (layer) => reach(layer, rest) < (canSplit(layer) ? needed : 1)
     );
     if (ended >= 0) {
       stack.length = ended;
     }
 
-    const started = marks
+    const started = layers
       .filter(closed)
       .sort(
         (a, b) =>
           reach(b, rest) - reach(a, rest) ||
-          orderOf(a.type.name, a.attrs) - orderOf(b.type.name, b.attrs)
+          orderOf(a.mark.type.name, a.mark.attrs) -
+            orderOf(b.mark.type.name, b.mark.attrs)
       );
-    for (const mark of started) {
-      const container = markToMdast(mark);
+    for (const layer of started) {
+      const container = markToMdast(layer.mark);
       (stack.at(-1)?.children ?? root).push(container);
       stack.push({
+        ...layer,
         children: (container as { children: PhrasingContent[] }).children,
-        mark,
       });
     }
 

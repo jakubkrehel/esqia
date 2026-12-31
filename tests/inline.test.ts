@@ -121,17 +121,62 @@ describe("references", () => {
 describe("text around an edit", () => {
   it.each([
     "A claim[^1] here",
+    "Read [the study[^1]](https://example.com/study) first",
     "~~Old plan~~ New plan",
-    "Read https://en.wikipedia.org/wiki/Rust_(programming_language) first",
-    "- https://github.com/me/blog/tree/main/_posts first\n- Two",
     "Press <kbd>⌘</kbd><kbd>K</kbd> now",
     "\u3000\u3000Two wide spaces",
     "\u00A0A fixed space",
+    'R&D, `a \\& b`, \\\\& and [Q&A](/search?q=a&page=2 "Q&A")',
   ])("stays as it is in %j", (source) => {
     expect(openFirstBlock(source).save(type("!"))).toBe(`${source}!`);
   });
 
-  it("still escapes what would turn into formatting", () => {
+  it("stays as it is in a code block", () => {
+    const { save } = openFirstBlock('```sh title="a&b"\nsed "s/a/\\&b/"\n```');
+
+    expect(save(type("!"))).toBe('```sh title="a&b"\nsed "s/a/\\&b/"!\n```');
+  });
+});
+
+describe("web addresses", () => {
+  it.each([
+    "Read https://en.wikipedia.org/wiki/Rust_(programming_language) first",
+    "- https://github.com/me/blog/tree/main/_posts first\n- Two",
+    "See www.example.com/_next/*/[slug] first",
+    "_https://example.com/[slug]_ first",
+    "See [Rust](https://en.wikipedia.org/wiki/Rust_(programming_language)) too",
+  ])("get no backslashes in %j", (source) => {
+    expect(openFirstBlock(source).save(type("!"))).toBe(`${source}!`);
+  });
+
+  it.each([
+    "Read https://example.com/\\*draft\\* now",
+    "- Read https://example.com/\\_\\_init\\_\\_ now\n- Two",
+    "Read **https://example.com/\\*** now",
+    "Read https://example.com/\\{slug} now",
+    "Read https://example.com/\\*draft\\* or https://example.com/_posts now",
+    'Read <a href="https://example.com/_a">https://example.com/_a</a> now',
+    "Read `https://example.com/\\*a\\*` and https://example.com/_a now",
+    'Read <a href="https://example.com/\\*a\\*">https://example.com/_a</a> now',
+  ])("keep the backslashes they need in %j", (source) => {
+    expect(openFirstBlock(source).save(type("!"))).toBe(`${source}!`);
+  });
+
+  it("keep a bracket from turning into a link", () => {
+    const { save } = openFirstBlock(`Read https://a.com/\\[docs] now${DOCS}`);
+
+    expect(save(type("!"))).toBe(`Read https://a.com/\\[docs] now!${DOCS}`);
+  });
+
+  it("don't turn into formatting together", () => {
+    const { save } = openFirstBlock("See https://a.com/*a");
+
+    expect(save(type(" and https://a.com/b*"))).toBe(
+      "See https://a.com/*a and https://a.com/b\\*"
+    );
+  });
+
+  it("don't change how the text next to them is written", () => {
     expect(openFirstBlock("See https://a.com/_a").save(type(" _b_"))).toBe(
       "See https://a.com/_a \\_b\\_"
     );
@@ -150,6 +195,10 @@ describe("tags, links and bold inside each other", () => {
     "Press **<kbd>K</kbd>** now",
     "Press <u>the **big** key</u> now",
     "Press <u>a <u>nested</u> key</u> now",
+    "See **all **the** docs** now",
+    "See _all _the_ docs_ now",
+    "See _**all _the_** docs_ now",
+    "_Photo: https://example.com/_jane_/ by Jane_ now",
   ])("stay in one piece in %j", (source) => {
     expect(openFirstBlock(source).save(type("!"))).toBe(`${source}!`);
   });
