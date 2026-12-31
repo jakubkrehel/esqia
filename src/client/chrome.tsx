@@ -113,7 +113,7 @@ export function Chrome({
   const onRedo = session.supportsHistory ? () => session.redo() : undefined;
   useShortcuts({
     editing: mode === "edit",
-    hasRun: () => session.getSnapshot().run !== null,
+    hasRun: () => session.getSnapshot().run?.isClosing === false,
     onClose: () => {
       void session.close();
     },

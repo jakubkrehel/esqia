@@ -61,28 +61,53 @@ export function intentOps(source: string, intent: Intent): Op[] {
   }
 }
 
+export function lineEnding(source: string): string {
+  return /\r?\n/.exec(source)?.[0] ?? "\n";
+}
+
+const TEXT_ON_NEXT_LINE = /^[ \t]*\r?\n[ \t]*\S/;
+const TEXT_ON_LAST_LINE = /\S[ \t]*\r?\n$/;
+
+export function spaceBelow(source: string, end: number): string {
+  return TEXT_ON_NEXT_LINE.test(source.slice(end)) ? lineEnding(source) : "";
+}
+
+function spaceAbove(source: string, start: number): string {
+  return TEXT_ON_LAST_LINE.test(source.slice(0, start))
+    ? lineEnding(source)
+    : "";
+}
+
 export function moveOps(
   source: string,
   blocks: BlockRange[],
   block: BlockRange,
   target: BlockRange | null
 ): Op[] {
-  const text = source.slice(block.start, block.end);
+  const text = source.slice(indentStart(source, block.start), block.end);
+  const blankLine = lineEnding(source).repeat(2);
   const [removal] = removeOps(source, block);
-  const insertAt = target
-    ? target.start
-    : (blocks.at(-1)?.end ?? source.length);
-  if (!removal || (insertAt >= removal.start && insertAt <= removal.end)) {
+  const last = blocks.at(-1)?.end ?? source.length;
+  const start = target ? lineStart(source, target.start) : last;
+  const end = target ? indentStart(source, target.start) : last;
+  if (!removal || (start >= removal.start && start <= removal.end)) {
     return [];
   }
 
   return [
     removal,
-    target
-      ? { end: insertAt, expected: "", start: insertAt, text: `${text}\n\n` }
-      : { end: insertAt, expected: "", start: insertAt, text: `\n\n${text}` },
+    {
+      end,
+      expected: source.slice(start, end),
+      start,
+      text: target
+        ? spaceAbove(source, start) + text + blankLine
+        : blankLine + text + spaceBelow(source, end),
+    },
   ];
 }
+
+const BLANK = /[ \t\r\n]/;
 
 export function removeOps(
   source: string,
@@ -90,21 +115,32 @@ export function removeOps(
   block = source.slice(range.start, range.end)
 ): Op[] {
   let { start, end } = range;
-  while (start > 0 && /\s/.test(source[start - 1] ?? "")) {
+  while (start > 0 && BLANK.test(source[start - 1] ?? "")) {
     start--;
   }
-  while (end < source.length && /\s/.test(source[end] ?? "")) {
+  while (end < source.length && BLANK.test(source[end] ?? "")) {
     end++;
   }
-  let text = "\n\n";
-  if (end === source.length) {
-    text = "\n";
-  } else if (start === 0) {
-    text = "";
+  let text = lineEnding(source);
+  if (end < source.length) {
+    end = indentStart(source, end);
+    text = start === 0 ? "" : text.repeat(2);
   }
   const expected =
     source.slice(start, range.start) + block + source.slice(range.end, end);
   return expected === text ? [] : [{ end, expected, start, text }];
+}
+
+function lineStart(source: string, start: number): number {
+  const line = source.lastIndexOf("\n", start - 1) + 1;
+  return source.slice(line, start).trim() === "" ? line : start;
+}
+
+const INDENT_MATTERS = /^(?: {4}|\t|\s*(?:(?:[-*+]|\d+[.)])\s|`{3}|~{3}))/;
+
+function indentStart(source: string, start: number): number {
+  const line = lineStart(source, start);
+  return INDENT_MATTERS.test(source.slice(line)) ? line : start;
 }
 
 export function mapRange(ops: Op[], range: BlockRange): BlockRange | null {

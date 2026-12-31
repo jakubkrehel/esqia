@@ -47,20 +47,25 @@ function textOffsetOf(el: HTMLElement, node: Node, offset: number): number {
   const range = document.createRange();
   range.setStart(el, 0);
   range.setEnd(node, offset);
-  let length = range.toString().length;
+  let length = range.toString().replaceAll("\r\n", "\n").length;
   const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
   while (walker.nextNode()) {
     const text = walker.currentNode as Text;
-    if (isBetweenItems(text) && range.intersectsNode(text)) {
+    if (isBetweenBlocks(text) && range.intersectsNode(text)) {
       length -= text === node ? offset : text.length;
     }
   }
-  return length;
+  const items = [...el.querySelectorAll("li")].filter((item) =>
+    range.intersectsNode(item)
+  );
+  return length + items.length;
 }
 
-function isBetweenItems(text: Text): boolean {
-  const parent = text.parentElement?.tagName;
-  return (parent === "UL" || parent === "OL") && !text.data.trim();
+function isBetweenBlocks(text: Text): boolean {
+  return (
+    !text.data.trim() &&
+    text.parentElement?.matches("ul, ol, :has(> p)") === true
+  );
 }
 
 export interface Caret {
@@ -89,29 +94,55 @@ function caretSelection(view: EditorView, { anchor, head, index }: Caret) {
   if (doc.child(index).isAtom || !dom) {
     return TextSelection.near(doc.resolve(before + 1));
   }
-  const pos = (offset: number) =>
-    posAtTextOffset(view, dom, offset, before + 1);
+  const pos = (offset: number, starts = false) =>
+    posAtTextOffset(view, dom, offset, starts, before + 1);
   return anchor === head
     ? TextSelection.near(doc.resolve(pos(anchor)))
-    : TextSelection.create(doc, pos(anchor), pos(head));
+    : TextSelection.create(
+        doc,
+        pos(anchor, anchor < head),
+        pos(head, head < anchor)
+      );
 }
 
 function posAtTextOffset(
   view: EditorView,
   block: Node,
   offset: number,
+  starts: boolean,
   empty: number
 ): number {
-  const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+  const walker = document.createTreeWalker(block);
   let remaining = offset;
-  let last: Text | null = null;
+  let last = empty;
   while (walker.nextNode()) {
-    const text = walker.currentNode as Text;
-    if (remaining <= text.length) {
-      return view.posAtDOM(text, remaining);
+    const node = walker.currentNode;
+    if (node instanceof HTMLLIElement) {
+      if (remaining <= 0 && last !== empty) {
+        break;
+      }
+      remaining--;
+      last = view.posAtDOM(node, 0);
+    } else if (node instanceof Text) {
+      const length = shownLength(node);
+      if (starts ? remaining < length : remaining <= length) {
+        return view.posAtDOM(node, Math.max(remaining, 0), 1);
+      }
+      remaining -= length;
+      last = view.posAtDOM(node, node.length, 1);
     }
-    remaining -= text.length;
-    last = text;
   }
-  return last ? view.posAtDOM(last, last.length) : empty;
+  return last;
+}
+
+const EXPRESSION_SYNTAX = /^\{["'`]?|["'`]?\}$|\/\*[\s\S]*?\*\//g;
+
+function shownLength({ data, parentElement }: Text): number {
+  if (!parentElement?.matches("[data-esqia-jsx-inline]")) {
+    return data.length;
+  }
+  if (data.endsWith("\n")) {
+    return 1;
+  }
+  return data.startsWith("{") ? data.replace(EXPRESSION_SYNTAX, "").length : 0;
 }

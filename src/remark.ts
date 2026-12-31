@@ -14,6 +14,8 @@ const attribute = (name: string, value: string): MdxJsxAttribute => ({
   value,
 });
 
+const literalTag = { _mdxExplicitJsx: true } as MdxJsxFlowElement["data"];
+
 const displayContents: MdxJsxAttribute = {
   name: "style",
   type: "mdxJsxAttribute",
@@ -75,6 +77,7 @@ const samples = (): MdxJsxFlowElement => ({
     { name: "hidden", type: "mdxJsxAttribute", value: null },
   ],
   children: [sampleList(false), sampleList(true), sampleCode],
+  data: literalTag,
   name: "div",
   type: "mdxJsxFlowElement",
 });
@@ -84,7 +87,7 @@ export default function remarkEsqia() {
     if (!file.path) {
       return;
     }
-    const source = String(file.value);
+    const source = String(file.value).replace(/^\uFEFF/, "");
     const relative = path
       .relative(process.cwd(), file.path)
       .split(path.sep)
@@ -106,6 +109,7 @@ export default function remarkEsqia() {
           displayContents,
         ],
         children: [node as MdxJsxFlowElement["children"][number]],
+        data: literalTag,
         name: "div",
         type: "mdxJsxFlowElement",
       };

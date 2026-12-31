@@ -10,21 +10,21 @@ import { sourceBlocks } from "../src/shared/source-blocks";
 const file = "page.mdx";
 const source = "First.\n\n<Demo />\n\nSecond.\n";
 
-function render(text: string, version: string) {
-  const wrappers = sourceBlocks(text, file, version).map((fields) =>
+function render(content: string, version: string) {
+  const wrappers = sourceBlocks(content, file, version).map((fields) =>
     createWrapper(
       fields,
-      document.createTextNode(text.slice(fields.start, fields.end))
+      document.createTextNode(content.slice(fields.start, fields.end))
     )
   );
   document.body.replaceChildren(...wrappers);
-  const [first, , second] = fileBlocks(file);
-  return { first, second };
+  const blocks = fileBlocks(file);
+  return { first: blocks[0], second: blocks.at(-1) as Block };
 }
 
-function setup() {
-  const blocks = render(source, "initial");
-  const { backend, sync } = demoHost({ [file]: source }, clientConfig({}));
+function setup(content = source) {
+  const blocks = render(content, "initial");
+  const { backend, sync } = demoHost({ [file]: content }, clientConfig({}));
   const edits = new FileEdits(backend, sync);
   const openings = new OpeningLocator();
   const open = (block: Block) =>
@@ -34,7 +34,7 @@ function setup() {
       kind: "replace",
       op: { start: 0, end: 6, expected: "First.", text },
     });
-  return { ...blocks, open, replace };
+  return { ...blocks, edits, open, replace };
 }
 
 test("parses the file once across two different runs", async () => {
@@ -69,6 +69,23 @@ test("waits for the page to catch up before parsing invalid MDX", async () => {
   await replace("<Broken");
 
   await expect(open(first)).resolves.toEqual({ state: "behind" });
+});
+
+test("finds a block again in text that was saved as a whole", async () => {
+  const text = "First.\n\nSecond.\n";
+  const { edits, open, second } = setup(text);
+  const op = { end: 15, expected: text.trim(), start: 0 };
+  await edits.apply(file, "initial", {
+    kind: "replace",
+    op: { ...op, text: "Edited.\n\nSecond." },
+  });
+  const { hash, source: saved } = await edits.read(file, "initial");
+  render(saved, hash);
+
+  await expect(open(second)).resolves.toMatchObject({
+    opening: { caret: { index: 1 }, range: { end: 16, start: 0 } },
+    state: "ready",
+  });
 });
 
 test("skips parsing when the block disappears during the read", async () => {

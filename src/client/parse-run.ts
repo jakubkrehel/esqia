@@ -1,11 +1,18 @@
 import type { JSONContent } from "@tiptap/core";
 import type { Node as PMNode, Schema } from "@tiptap/pm/model";
-import type { PhrasingContent, RootContent } from "mdast";
+import type { PhrasingContent, Root, RootContent } from "mdast";
 import type { MdxJsxTextElement } from "mdast-util-mdx-jsx";
 import type { Smartypants } from "../shared/config";
-import { blockType, curl, type FlatList, parseMdx } from "../shared/markdown";
+import {
+  blockType,
+  curl,
+  definitionsIn,
+  type FlatList,
+  parseMdx,
+  visit,
+} from "../shared/markdown";
 import type { BulletMarker, ListAttrs, OrderedMarker } from "./lists";
-import { fingerprint, type Original } from "./serialize-run";
+import { fingerprint, type Original, orderOf } from "./serialize-run";
 
 export interface ParsedRun {
   doc: PMNode;
@@ -15,24 +22,29 @@ export interface ParsedRun {
 export function parseRun(
   slice: string,
   schema: Schema,
-  smartypants: Smartypants = false
+  smartypants: Smartypants = false,
+  definitions = ""
 ): ParsedRun {
-  const tree = curl(parseMdx(slice), smartypants);
+  const source = definitions + slice;
+  const tree = curl(resolveReferences(parseMdx(source)), smartypants);
+  const blocks = tree.children.filter(
+    (node) => (node.position?.start.offset ?? 0) >= definitions.length
+  );
   const originals = new Map<string, Original>();
   const content: JSONContent[] = [];
   let previous: { id: string; end: number } | null = null;
 
-  for (const [index, node] of tree.children.entries()) {
+  for (const [index, node] of blocks.entries()) {
     const start = node.position?.start.offset ?? 0;
-    const end = node.position?.end.offset ?? slice.length;
+    const end = node.position?.end.offset ?? source.length;
     const id = `b${index}`;
-    const json = blockToJson(node, slice);
+    const json = blockToJson(node, source);
     content.push({ ...json, attrs: { ...json.attrs, id } });
     originals.set(id, {
       fingerprint: "",
-      gapBefore: previous ? slice.slice(previous.end, start) : "",
+      gapBefore: previous ? source.slice(previous.end, start) : "",
       previousId: previous?.id ?? null,
-      source: slice.slice(start, end),
+      source: source.slice(start, end),
     });
     previous = { end, id };
   }
@@ -48,6 +60,23 @@ export function parseRun(
     }
   });
   return { doc, originals };
+}
+
+function resolveReferences(tree: Root): Root {
+  const definitions = definitionsIn(tree);
+  visit(tree, (node) => {
+    if (node.type !== "linkReference") {
+      return;
+    }
+    const { identifier, label, referenceType } = node;
+    const definition = definitions.find((d) => d.identifier === identifier);
+    if (definition) {
+      const { title, url } = definition;
+      const reference = { identifier, label, referenceType, url };
+      Object.assign(node, { data: { reference }, title, type: "link", url });
+    }
+  });
+  return tree;
 }
 
 function blockToJson(node: RootContent, source: string): JSONContent {
@@ -80,7 +109,9 @@ function blockToJson(node: RootContent, source: string): JSONContent {
       };
       return {
         attrs: { language: code.lang ?? null, meta: code.meta ?? null },
-        content: code.value ? [{ text: code.value, type: "text" }] : undefined,
+        content: code.value
+          ? [{ text: withoutReturns(code.value), type: "text" }]
+          : undefined,
         type: "codeBlock",
       };
     }
@@ -91,6 +122,10 @@ function blockToJson(node: RootContent, source: string): JSONContent {
     default:
       return { attrs: { raw: raw() }, type: "jsxBlock" };
   }
+}
+
+function withoutReturns(text: string): string {
+  return text.replaceAll("\r\n", "\n");
 }
 
 const ORDERED_NUMBER = /^\d+/;
@@ -126,6 +161,46 @@ function listAttrs(list: FlatList, source: string): ListAttrs {
 
 type JsonMark = NonNullable<JSONContent["marks"]>[number];
 
+function orderInside(marks: JsonMark[]): number {
+  const outer = marks.map(({ attrs, type }) => orderOf(type, attrs));
+  return Math.max(-1, ...outer) + 0.1;
+}
+
+function tagMark(
+  element: MdxJsxTextElement,
+  source: string,
+  marks: JsonMark[],
+  previous: JSONContent | undefined
+): JsonMark | null {
+  const first = element.children[0]?.position?.start.offset;
+  const last = element.children.at(-1)?.position?.end.offset;
+  const start = element.position?.start.offset;
+  const end = element.position?.end.offset;
+  if (
+    first === undefined ||
+    last === undefined ||
+    start === undefined ||
+    end === undefined
+  ) {
+    return null;
+  }
+  const open = source.slice(start, first);
+  const beside = previous?.marks?.[marks.length];
+  const keys = marks
+    .concat(beside ?? [])
+    .flatMap(({ attrs }) => (attrs?.open === open ? [attrs.key] : []));
+  return {
+    attrs: {
+      close: source.slice(last, end),
+      key: Math.max(-1, ...keys) + 1,
+      name: element.name ?? "",
+      open,
+      order: orderInside(marks),
+    },
+    type: "jsx",
+  };
+}
+
 function inlineToJson(
   nodes: PhrasingContent[],
   source: string,
@@ -136,11 +211,17 @@ function inlineToJson(
     if (value) {
       out.push({
         marks: marks.concat(extra).length ? marks.concat(extra) : undefined,
-        text: value,
+        text: withoutReturns(value),
         type: "text",
       });
     }
   };
+
+  const atom = (node: PhrasingContent): JSONContent => ({
+    attrs: { raw: sliceOf(node, source) },
+    marks: marks.length ? marks : undefined,
+    type: "jsxInline",
+  });
 
   for (const node of nodes) {
     switch (node.type) {
@@ -160,46 +241,27 @@ function inlineToJson(
           ...inlineToJson(node.children, source, [...marks, { type: "italic" }])
         );
         break;
-      case "link":
-        out.push(
-          ...inlineToJson(node.children, source, [
-            ...marks,
-            {
-              attrs: { href: node.url, title: node.title ?? null },
-              type: "link",
-            },
-          ])
-        );
+      case "link": {
+        const link: JsonMark = {
+          attrs: {
+            href: node.url,
+            order: orderInside(marks),
+            reference: node.data?.reference ?? null,
+            title: node.title ?? null,
+          },
+          type: "link",
+        };
+        out.push(...inlineToJson(node.children, source, [...marks, link]));
         break;
+      }
       case "mdxJsxTextElement": {
-        const element = node as MdxJsxTextElement;
-        const first = element.children[0]?.position?.start.offset;
-        const last = element.children.at(-1)?.position?.end.offset;
-        const start = element.position?.start.offset;
-        const end = element.position?.end.offset;
-        if (
-          first === undefined ||
-          last === undefined ||
-          start === undefined ||
-          end === undefined
-        ) {
-          out.push({
-            attrs: { raw: sliceOf(node, source) },
-            marks: marks.length ? marks : undefined,
-            type: "jsxInline",
-          });
+        const mark = tagMark(node, source, marks, out.at(-1));
+        if (!mark) {
+          out.push(atom(node));
           break;
         }
-        const mark: JsonMark = {
-          attrs: {
-            close: source.slice(last, end),
-            name: element.name ?? "",
-            open: source.slice(start, first),
-          },
-          type: "jsx",
-        };
         out.push(
-          ...inlineToJson(element.children as PhrasingContent[], source, [
+          ...inlineToJson(node.children as PhrasingContent[], source, [
             ...marks,
             mark,
           ])
@@ -207,11 +269,7 @@ function inlineToJson(
         break;
       }
       default:
-        out.push({
-          attrs: { raw: sliceOf(node, source) },
-          marks: marks.length ? marks : undefined,
-          type: "jsxInline",
-        });
+        out.push(atom(node));
     }
   }
   return out;

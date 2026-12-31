@@ -17,8 +17,7 @@ export function usePageClicks(
       if (event.composedPath().includes(host)) {
         return;
       }
-      const run = activeRun();
-      if (run && !run.root.contains(event.target as Node)) {
+      if (!activeRun()?.root.contains(event.target as Node)) {
         void session.close();
       }
     };
@@ -27,7 +26,8 @@ export function usePageClicks(
         return;
       }
       const target = event.target as Element;
-      if (activeRun()?.root.contains(target)) {
+      const run = activeRun();
+      if (run?.isClosing === false && run.root.contains(target)) {
         if (target.closest("a")) {
           event.preventDefault();
         }

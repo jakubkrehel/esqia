@@ -144,6 +144,13 @@ export function createExtensions({
       renderHTML: () => spec(templates.mark("code")),
     }),
     Link.extend({
+      addAttributes() {
+        return {
+          ...this.parent?.(),
+          order: { default: 0, rendered: false },
+          reference: { default: null, rendered: false },
+        };
+      },
       renderHTML: ({ mark }) => {
         const rendered = templates.mark("a");
         rendered.dom.setAttribute("href", mark.attrs.href);
@@ -153,8 +160,10 @@ export function createExtensions({
     Mark.create({
       addAttributes: () => ({
         close: { default: "", rendered: false },
+        key: { default: 0, rendered: false },
         name: { default: "", rendered: false },
         open: { default: "", rendered: false },
+        order: { default: 0.5, rendered: false },
       }),
       excludes: "",
       inclusive: false,

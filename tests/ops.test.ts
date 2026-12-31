@@ -103,6 +103,75 @@ describe("ops", () => {
     });
   });
 
+  const blocksOf = (text: string) =>
+    parseMdx(text).children.map(({ position }) => ({
+      end: position?.end.offset ?? 0,
+      start: position?.start.offset ?? 0,
+    }));
+  const written = (text: string, ops: Parameters<typeof applyOps>[1]) =>
+    (applyOps(text, ops) as { source: string }).source;
+
+  it("keeps an indented list indented when blocks move or go", () => {
+    const list = "  - One\n  - Two";
+    const text = `First.\n\n${list}\n\nLast.\n`;
+    const ranges = blocksOf(text);
+    const [first, indented, last] = ranges;
+
+    expect(written(text, removeOps(text, first))).toBe(`${list}\n\nLast.\n`);
+    expect(written(text, moveOps(text, ranges, indented, first))).toBe(
+      `${list}\n\nFirst.\n\nLast.\n`
+    );
+    expect(written(text, moveOps(text, ranges, last, indented))).toBe(
+      `First.\n\nLast.\n\n${list}\n`
+    );
+  });
+
+  it("keeps an indented paragraph out of the list above it", () => {
+    const list = "- One\n- Two";
+    const text = `${list}\n\nMiddle.\n\n  Indented.\n\nLast.\n`;
+    const ranges = blocksOf(text);
+    const [, middle, indented, last] = ranges;
+
+    expect(written(text, removeOps(text, middle))).toBe(
+      `${list}\n\nIndented.\n\nLast.\n`
+    );
+    expect(written(text, moveOps(text, ranges, indented, middle))).toBe(
+      `${list}\n\nIndented.\n\nMiddle.\n\nLast.\n`
+    );
+    expect(written(text, moveOps(text, ranges, last, indented))).toBe(
+      `${list}\n\nMiddle.\n\nLast.\n\nIndented.\n`
+    );
+  });
+
+  it("keeps a block apart from lines that touch where it lands", () => {
+    const text = "# Title\nIntro.\n\nLast.\n";
+    const ranges = blocksOf(text);
+    const [, intro, last] = ranges;
+
+    expect(written(text, moveOps(text, ranges, last, intro))).toBe(
+      "# Title\n\nLast.\n\nIntro.\n"
+    );
+  });
+
+  it("uses the line endings of the file", () => {
+    const text = "One.\r\n\r\nTwo.\r\n\r\nThree.\r\n";
+    const ranges = blocksOf(text);
+    const [one, two, three] = ranges;
+
+    expect(written(text, removeOps(text, two))).toBe("One.\r\n\r\nThree.\r\n");
+    expect(written(text, moveOps(text, ranges, three, one))).toBe(
+      "Three.\r\n\r\nOne.\r\n\r\nTwo.\r\n"
+    );
+  });
+
+  it("leaves the wide spaces a paragraph starts with", () => {
+    const text = "One.\n\n\u3000\u3000Two.\n";
+
+    expect(written(text, removeOps(text, blocksOf(text)[0]))).toBe(
+      "\u3000\u3000Two.\n"
+    );
+  });
+
   it("removes a span with the gap around it", () => {
     const remove = (text: string, start: number, end = start) => {
       const result = applyOps(text, removeOps(text, { end, start }));
