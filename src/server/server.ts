@@ -15,6 +15,8 @@ import type { Outcome } from "../shared/outcome";
 
 export type { ClientConfig, EsqiaOptions } from "../shared/config";
 
+export const REMOTE_PATH = "/__esqia";
+
 export interface Sidecar {
   token: string;
   url: string;
@@ -44,7 +46,7 @@ export async function startSidecar(
     return;
   }
   throw new Error(
-    `port ${port} is taken by something else. Free it and restart \`next dev\`.`
+    `port ${port} is taken by something else. Free it and restart the dev server.`
   );
 }
 
@@ -212,7 +214,7 @@ async function handle(
     case "POST /configure":
       if (origin || req.headers["x-forwarded-host"]) {
         return send(res, 403, {
-          error: "Only the Next config can reconfigure the sidecar.",
+          error: "Only the dev server can reconfigure the sidecar.",
         });
       }
       context.options = JSON.parse(
@@ -278,15 +280,18 @@ function resolveFile(root: string, file: string | null | undefined): string {
     throw new Error("Missing file.");
   }
   const resolved = path.resolve(root, file);
-  const inside = resolved.startsWith(root + path.sep);
-  if (
-    !inside ||
-    !/\.mdx?$/.test(resolved) ||
-    resolved.includes(`${path.sep}node_modules${path.sep}`)
-  ) {
+  if (!canEdit(root, resolved)) {
     throw new Error(`Refusing to touch ${file}.`);
   }
   return path.relative(root, resolved).split(path.sep).join("/");
+}
+
+export function canEdit(root: string, file: string): boolean {
+  return (
+    file.startsWith(root + path.sep) &&
+    /\.mdx?$/.test(file) &&
+    !file.includes(`${path.sep}node_modules${path.sep}`)
+  );
 }
 
 function readBody(req: IncomingMessage, limit: number): Promise<string> {

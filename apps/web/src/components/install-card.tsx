@@ -27,7 +27,7 @@ const PROMPT = [
   '3. In the root layout, render `<Esqia />` from `esqia` in development only: `{process.env.NODE_ENV === "development" && <Esqia />}`.',
   "4. If the site uses `remark-smartypants`, pass the same settings as `smartypants` in the second argument of `withEsqia`.",
   "",
-  "Esqia edits the MDX that `@next/mdx` renders. If this project does not use it, say so instead of adding it. Change nothing else, and finish by telling me to run the dev server and press ⌘⌥E on a page with MDX content.",
+  "Esqia edits the MDX that `@next/mdx` renders. If this project uses Astro, follow https://github.com/jakubkrehel/esqia#astro instead. If it uses neither, say so instead of adding it. Change nothing else, and finish by telling me to run the dev server and press ⌘⌥E on a page with MDX content.",
 ].join("\n");
 
 const AGENTS = [

@@ -2,6 +2,7 @@ import type { JSONContent } from "@tiptap/core";
 import type { Mark, Node as PMNode } from "@tiptap/pm/model";
 import type { ListItem, PhrasingContent } from "mdast";
 import {
+  type Format,
   LINE_BREAK,
   type MarkdownStyle,
   parseMdx,
@@ -308,14 +309,14 @@ function gapBetween(
   const { gapBefore } = original;
   return (above.kept && below.kept) ||
     BLANK_LINE.test(gapBefore) ||
-    staysApart(above.text + gapBefore + below.text)
+    staysApart(above.text + gapBefore + below.text, style.format)
     ? gapBefore
     : blankLine;
 }
 
-function staysApart(source: string): boolean {
+function staysApart(source: string, format: Format): boolean {
   try {
-    return parseMdx(source).children.length === 2;
+    return parseMdx(source, format).children.length === 2;
   } catch {
     return false;
   }

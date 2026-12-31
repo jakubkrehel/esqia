@@ -1,5 +1,5 @@
 import type { Root } from "mdast";
-import { parseMdx } from "../shared/markdown";
+import { parseFile } from "../shared/markdown";
 import type { BlockRange, Path } from "../shared/ops";
 import { blockAhead, runAhead, runAround } from "../shared/runs";
 import { sourceBlocks } from "../shared/source-blocks";
@@ -27,11 +27,10 @@ export interface Opening {
 
 export type Located =
   | { state: "ready"; opening: Opening }
-  | { state: "behind" }
+  | { state: "behind"; block: Block }
   | { state: "gone" };
 
 const GONE: Located = { state: "gone" };
-const BEHIND: Located = { state: "behind" };
 
 export class OpeningLocator {
   private parsed?: { source: string; tree: Root };
@@ -45,7 +44,7 @@ export class OpeningLocator {
     const block =
       follow(edits, target.block, rendered) ?? inPlace(target.block, rendered);
     if (!block && target.block.el.isConnected) {
-      return BEHIND;
+      return { block: target.block, state: "behind" };
     }
     const placed = block && place(target.at, block, rendered);
     if (!placed) {
@@ -58,10 +57,10 @@ export class OpeningLocator {
       return GONE;
     }
     if (!path || readBlock(block.el).version !== version) {
-      return BEHIND;
+      return { block, state: "behind" };
     }
     if (this.parsed?.source !== source) {
-      this.parsed = { source, tree: parseMdx(source) };
+      this.parsed = { source, tree: parseFile(source, file) };
     }
     const { tree } = this.parsed;
     const span = path.ahead
@@ -73,7 +72,7 @@ export class OpeningLocator {
         )
       : spanOf(anchors);
     if (!span) {
-      return BEHIND;
+      return { block, state: "behind" };
     }
     const index = anchors.findIndex((anchor) => anchor.el === block.el);
     return {

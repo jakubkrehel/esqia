@@ -1,7 +1,7 @@
 import { Editor, getSchema } from "@tiptap/core";
 import { NodeSelection, Selection } from "@tiptap/pm/state";
 import type { ClientConfig } from "../shared/config";
-import { detectStyle } from "../shared/markdown";
+import { detectStyle, formatOf } from "../shared/markdown";
 import type { BlockRange } from "../shared/ops";
 import type { Block } from "./blocks";
 import { placeCaret } from "./caret";
@@ -61,6 +61,7 @@ export class Run extends Store<boolean> {
     this.onLeave = options.onLeave;
     const style = {
       ...detectStyle(source, options.tree),
+      format: formatOf(file),
       smartypants: config.smartypants,
     };
 
@@ -71,6 +72,7 @@ export class Run extends Store<boolean> {
     this.slash = new SlashMenuStore(config, () => this.editor);
     const extensions = createExtensions({
       config,
+      format: style.format,
       slash: { onChange: this.slash.show, onKeyDown: this.slash.key },
       spacers: style.spacers,
       templates: sampleTemplates(file, source, path, options.tree),
@@ -79,6 +81,7 @@ export class Run extends Store<boolean> {
       source.slice(range.start, range.end),
       getSchema(extensions),
       config.smartypants,
+      style.format,
       style.definitions
     );
     this.editor = new Editor({

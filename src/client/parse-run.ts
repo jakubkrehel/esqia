@@ -8,6 +8,8 @@ import {
   curl,
   definitionsIn,
   type FlatList,
+  type Format,
+  isBareLink,
   parseMdx,
   visit,
 } from "../shared/markdown";
@@ -23,10 +25,11 @@ export function parseRun(
   slice: string,
   schema: Schema,
   smartypants: Smartypants = false,
+  format: Format = "mdx",
   definitions = ""
 ): ParsedRun {
   const source = definitions + slice;
-  const tree = curl(resolveReferences(parseMdx(source)), smartypants);
+  const tree = curl(resolveReferences(parseMdx(source, format)), smartypants);
   const blocks = tree.children.filter(
     (node) => (node.position?.start.offset ?? 0) >= definitions.length
   );
@@ -159,7 +162,43 @@ function listAttrs(list: FlatList, source: string): ListAttrs {
   };
 }
 
+const CLOSING_TAG = /^<\/([\w-]+)\s*>$/;
+
+export function pairTags(nodes: PhrasingContent[]): PhrasingContent[] {
+  const paired: PhrasingContent[] = [];
+  for (const node of nodes) {
+    const at = node.type === "html" ? openingTag(paired, node.value) : -1;
+    const open = paired[at];
+    if (node.type === "html" && open?.type === "html") {
+      paired.push({
+        children: paired.splice(at).slice(1),
+        close: node.value,
+        open: open.value,
+        type: "jsxWrap",
+      });
+    } else {
+      paired.push(node);
+    }
+  }
+  return paired;
+}
+
+function openingTag(nodes: PhrasingContent[], closing: string): number {
+  const name = CLOSING_TAG.exec(closing)?.[1];
+  if (!name) {
+    return -1;
+  }
+  const opening = new RegExp(`^<${name}[\\s>]`, "i");
+  const at = nodes.findLastIndex(
+    (node) => node.type === "html" && opening.test(node.value)
+  );
+  return at < nodes.length - 1 ? at : -1;
+}
+
 type JsonMark = NonNullable<JSONContent["marks"]>[number];
+
+const AFTER_TILDES = /[^~].*/s;
+const TAG_NAME = /^<([\w.:-]+)/;
 
 function orderInside(marks: JsonMark[]): number {
   const outer = marks.map(({ attrs, type }) => orderOf(type, attrs));
@@ -167,33 +206,20 @@ function orderInside(marks: JsonMark[]): number {
 }
 
 function tagMark(
-  element: MdxJsxTextElement,
-  source: string,
+  open: string,
+  close: string,
   marks: JsonMark[],
   previous: JSONContent | undefined
-): JsonMark | null {
-  const first = element.children[0]?.position?.start.offset;
-  const last = element.children.at(-1)?.position?.end.offset;
-  const start = element.position?.start.offset;
-  const end = element.position?.end.offset;
-  if (
-    first === undefined ||
-    last === undefined ||
-    start === undefined ||
-    end === undefined
-  ) {
-    return null;
-  }
-  const open = source.slice(start, first);
+): JsonMark {
   const beside = previous?.marks?.[marks.length];
   const keys = marks
     .concat(beside ?? [])
     .flatMap(({ attrs }) => (attrs?.open === open ? [attrs.key] : []));
   return {
     attrs: {
-      close: source.slice(last, end),
+      close,
       key: Math.max(-1, ...keys) + 1,
-      name: element.name ?? "",
+      name: TAG_NAME.exec(open)?.[1] ?? "",
       open,
       order: orderInside(marks),
     },
@@ -216,6 +242,10 @@ function inlineToJson(
       });
     }
   };
+  const wrap = (children: PhrasingContent[], open: string, close: string) => {
+    const mark = tagMark(open, close, marks, out.at(-1));
+    out.push(...inlineToJson(children, source, [...marks, mark]));
+  };
 
   const atom = (node: PhrasingContent): JSONContent => ({
     attrs: { raw: sliceOf(node, source) },
@@ -223,7 +253,7 @@ function inlineToJson(
     type: "jsxInline",
   });
 
-  for (const node of nodes) {
+  for (const node of pairTags(nodes)) {
     switch (node.type) {
       case "text":
         text(node.value);
@@ -241,6 +271,13 @@ function inlineToJson(
           ...inlineToJson(node.children, source, [...marks, { type: "italic" }])
         );
         break;
+      case "delete": {
+        const tildes = sliceOf(node, source).replace(AFTER_TILDES, "");
+        text(tildes);
+        out.push(...inlineToJson(node.children, source, marks));
+        text(tildes);
+        break;
+      }
       case "link": {
         const link: JsonMark = {
           attrs: {
@@ -251,20 +288,37 @@ function inlineToJson(
           },
           type: "link",
         };
-        out.push(...inlineToJson(node.children, source, [...marks, link]));
+        out.push(
+          ...inlineToJson(
+            node.children,
+            source,
+            isBareLink(node) ? marks : [...marks, link]
+          )
+        );
         break;
       }
+      case "jsxWrap":
+        wrap(node.children as PhrasingContent[], node.open, node.close);
+        break;
       case "mdxJsxTextElement": {
-        const mark = tagMark(node, source, marks, out.at(-1));
-        if (!mark) {
+        const element = node as MdxJsxTextElement;
+        const first = element.children[0]?.position?.start.offset;
+        const last = element.children.at(-1)?.position?.end.offset;
+        const start = element.position?.start.offset;
+        const end = element.position?.end.offset;
+        if (
+          first === undefined ||
+          last === undefined ||
+          start === undefined ||
+          end === undefined
+        ) {
           out.push(atom(node));
           break;
         }
-        out.push(
-          ...inlineToJson(node.children as PhrasingContent[], source, [
-            ...marks,
-            mark,
-          ])
+        wrap(
+          element.children as PhrasingContent[],
+          source.slice(start, first),
+          source.slice(last, end)
         );
         break;
       }

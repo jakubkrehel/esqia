@@ -25,7 +25,7 @@ import {
 import type { DOMOutputSpec } from "@tiptap/pm/model";
 import Suggestion from "@tiptap/suggestion";
 import type { ClientConfig } from "../shared/config";
-import { LINE_BREAK } from "../shared/markdown";
+import { type Format, LINE_BREAK } from "../shared/markdown";
 import { moveCurrentBlock, type SlashState, spacerInPlace } from "./commands";
 import { createListExtensions } from "./lists";
 import { jsxBlockPreview, type Rendered, type Templates } from "./templates";
@@ -41,6 +41,7 @@ export interface SlashHandlers {
 
 export interface EditorOptions {
   config: ClientConfig;
+  format?: Format;
   slash: SlashHandlers;
   spacers: boolean;
   templates: Templates;
@@ -49,6 +50,7 @@ export interface EditorOptions {
 export function createExtensions({
   templates,
   config,
+  format = "mdx",
   slash,
   spacers,
 }: EditorOptions): AnyExtension[] {
@@ -170,7 +172,7 @@ export function createExtensions({
       name: "jsx",
       renderHTML: ({ mark }) => {
         const configured = config.marks.find(
-          (m) => markOpen(m) === mark.attrs.open
+          (m) => markOpen(m, format) === mark.attrs.open
         );
         if (configured) {
           return [configured.tag, { class: configured.className }, 0];
@@ -323,6 +325,10 @@ function splitWithSpacer(editor: Editor, auto: boolean): boolean {
     .run();
 }
 
-export function markOpen(mark: { tag: string; className: string }): string {
-  return `<${mark.tag} className="${mark.className}">`;
+export function markOpen(
+  { className, tag }: { className: string; tag: string },
+  format: Format
+): string {
+  const attribute = format === "md" ? "class" : "className";
+  return `<${tag} ${attribute}="${className}">`;
 }

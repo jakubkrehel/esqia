@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 import {
   type EsqiaOptions,
+  REMOTE_PATH,
   sidecarAddress,
   startSidecar,
 } from "./server/server";
@@ -15,8 +16,6 @@ type ConfigFunction = (
 const shared = globalThis as typeof globalThis & {
   __esqiaSidecar?: Promise<unknown>;
 };
-
-const REMOTE_PATH = "/__esqia";
 
 function withRemote(config: NextConfig, sidecar: string): NextConfig {
   const remote = {

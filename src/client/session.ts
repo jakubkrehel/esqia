@@ -1,7 +1,12 @@
 import type { Editor } from "@tiptap/core";
 import type { ClientConfig } from "../shared/config";
 import type { Intent } from "../shared/ops";
-import { type Backend, errorText, type HistoryState } from "./api";
+import {
+  type Backend,
+  ConflictError,
+  errorText,
+  type HistoryState,
+} from "./api";
 import {
   type Block,
   editableBeside,
@@ -113,7 +118,7 @@ export class Session extends Store<SessionSnapshot> {
       .then((config) => this.update({ config }))
       .catch(() =>
         console.error(
-          "esqia: Can't reach the esqia sidecar. Restart `next dev`, or set `remote: true` in `withEsqia` if the dev server runs on another device."
+          "esqia: Can't reach the esqia sidecar. Restart the dev server, or set `remote: true` in the esqia options if it runs on another device."
         )
       );
     this.refreshChanges();
@@ -269,6 +274,7 @@ export class Session extends Store<SessionSnapshot> {
       return located;
     }
     await this.runClosed();
+    await this.sync.caughtUp?.(located.block);
     return this.openings.locate(this.edits, target, selected);
   }
 
@@ -327,16 +333,10 @@ export class Session extends Store<SessionSnapshot> {
     intent: (block: Block) => Intent
   ): Promise<string | null> {
     try {
-      const written = await this.sequence.write(async () => {
-        const shown = this.follow(block);
-        const changed = await this.edits.apply(
-          shown.file,
-          shown.version,
-          intent(shown)
-        );
-        this.lastFile = shown.file;
-        return changed ? shown.version : null;
-      }, this.runClosed);
+      const written = await this.sequence.write(
+        () => this.write(block, intent),
+        this.runClosed
+      );
       return written ?? null;
     } catch (error) {
       this.fail(errorText(error));
@@ -350,6 +350,30 @@ export class Session extends Store<SessionSnapshot> {
       throw new Error(block.el.isConnected ? PAGE_BEHIND : BLOCK_GONE);
     }
     return shown;
+  }
+
+  private async write(
+    asked: Block,
+    intent: (block: Block) => Intent
+  ): Promise<string | null> {
+    const block = this.follow(asked);
+    try {
+      const changed = await this.edits.apply(
+        block.file,
+        block.version,
+        intent(block)
+      );
+      this.lastFile = block.file;
+      return changed ? block.version : null;
+    } catch (error) {
+      if (
+        error instanceof ConflictError &&
+        (await this.sync.caughtUp?.(block))
+      ) {
+        return this.write(asked, intent);
+      }
+      throw error;
+    }
   }
 
   undo() {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blockType, parseMdx } from "../src/shared/markdown";
+import { blockType, type Format, parseMdx } from "../src/shared/markdown";
 import {
   applyOps,
   mapRange,
@@ -103,28 +103,30 @@ describe("ops", () => {
     });
   });
 
-  const blocksOf = (text: string) =>
-    parseMdx(text).children.map(({ position }) => ({
+  const blocksOf = (text: string, format?: Format) =>
+    parseMdx(text, format).children.map(({ position }) => ({
       end: position?.end.offset ?? 0,
       start: position?.start.offset ?? 0,
     }));
   const written = (text: string, ops: Parameters<typeof applyOps>[1]) =>
     (applyOps(text, ops) as { source: string }).source;
 
-  it("keeps an indented list indented when blocks move or go", () => {
-    const list = "  - One\n  - Two";
-    const text = `First.\n\n${list}\n\nLast.\n`;
-    const ranges = blocksOf(text);
-    const [first, indented, last] = ranges;
+  it.each(["  - One\n  - Two", "    code\n    more", "  ```js\n  code\n  ```"])(
+    "keeps the indentation of %j when blocks move or go",
+    (block) => {
+      const text = `First.\n\n${block}\n\nLast.\n`;
+      const ranges = blocksOf(text, "md");
+      const [first, indented, last] = ranges;
 
-    expect(written(text, removeOps(text, first))).toBe(`${list}\n\nLast.\n`);
-    expect(written(text, moveOps(text, ranges, indented, first))).toBe(
-      `${list}\n\nFirst.\n\nLast.\n`
-    );
-    expect(written(text, moveOps(text, ranges, last, indented))).toBe(
-      `First.\n\nLast.\n\n${list}\n`
-    );
-  });
+      expect(written(text, removeOps(text, first))).toBe(`${block}\n\nLast.\n`);
+      expect(written(text, moveOps(text, ranges, indented, first))).toBe(
+        `${block}\n\nFirst.\n\nLast.\n`
+      );
+      expect(written(text, moveOps(text, ranges, last, indented))).toBe(
+        `First.\n\nLast.\n\n${block}\n`
+      );
+    }
+  );
 
   it("keeps an indented paragraph out of the list above it", () => {
     const list = "- One\n- Two";

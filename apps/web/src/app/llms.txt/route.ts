@@ -10,7 +10,7 @@ const prose = source
 
 const llmsTxt = `# Esqia
 
-> An inline MDX editor for Next.js.
+> An inline MDX editor for Next.js. Also available for Astro: https://github.com/jakubkrehel/esqia#astro
 
 ${prose}
 

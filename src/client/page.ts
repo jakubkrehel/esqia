@@ -37,6 +37,7 @@ export type Preview = (writtenAt: string | null) => void;
 
 export interface PageSync {
   applied: (edit: AppliedEdit) => void;
+  caughtUp?: (block: Block) => Promise<boolean>;
   moving: (block: Block, target: Block | null) => Preview;
   open: (opening: PageOpening) => RunPage;
   refreshes: boolean;

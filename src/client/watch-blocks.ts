@@ -36,7 +36,7 @@ export function watchBlocks(onChange: () => void): () => void {
       }
     }
   });
-  observer.observe(document.body, {
+  observer.observe(document.documentElement, {
     attributeFilter: [
       WRAPPER.version,
       WRAPPER.start,

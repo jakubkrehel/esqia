@@ -1,4 +1,9 @@
-import { WRAPPER } from "../shared/wrapper";
+import {
+  BLOCK_SELECTOR,
+  EDITOR_SELECTOR,
+  SAMPLES,
+  WRAPPER,
+} from "../shared/wrapper";
 import {
   type Block,
   blockAt,
@@ -30,6 +35,7 @@ const SCROLL_EDGE = 80;
 const SCROLL_SPEED = 18;
 const TAG_HEIGHT = 24;
 const TAG_GAP = 8;
+const PAGE_CONTENT_ENDS = `${BLOCK_SELECTOR}, ${EDITOR_SELECTOR}, [${SAMPLES}]`;
 
 export function hitTest(x: number, y: number): Block | null {
   const target = document.elementFromPoint(x, y);
@@ -68,10 +74,12 @@ export function dropTarget(
   const left = own?.left ?? 0;
   const width = own?.width ?? 0;
   let previousBottom: number | null = null;
+  let closing: Block | null = null;
 
   for (const sibling of siblings) {
-    const rect = blockRect(sibling.el);
+    const rect = blockRect(sibling.el) ?? htmlRect(sibling.el);
     if (!rect) {
+      closing = isHidden(sibling.el) ? null : (closing ?? sibling);
       continue;
     }
     if (y < rect.top + rect.height / 2) {
@@ -82,6 +90,7 @@ export function dropTarget(
       return { line: { height: DROP_LINE, left, top, width }, target: sibling };
     }
     previousBottom = rect.bottom;
+    closing = null;
   }
   return {
     line:
@@ -93,7 +102,7 @@ export function dropTarget(
             top: previousBottom + DROP_EDGE_GAP,
             width,
           },
-    target: null,
+    target: closing,
   };
 }
 
@@ -245,6 +254,22 @@ export function blockRect(el: HTMLElement): DOMRect | null {
   if (el.getAttribute(WRAPPER.type) === "spacer") {
     return spacerRect(el, rect);
   }
+  return rect.width === 0 && rect.height === 0 ? null : rect;
+}
+
+function htmlRect(marker: HTMLElement): DOMRect | null {
+  let end = marker.nextElementSibling;
+  while (end && !end.matches(PAGE_CONTENT_ENDS)) {
+    end = end.nextElementSibling;
+  }
+  const last = end ? end.previousSibling : marker.parentNode?.lastChild;
+  if (!last || isHidden(marker)) {
+    return null;
+  }
+  const range = document.createRange();
+  range.setStartAfter(marker);
+  range.setEndAfter(last);
+  const rect = range.getBoundingClientRect();
   return rect.width === 0 && rect.height === 0 ? null : rect;
 }
 

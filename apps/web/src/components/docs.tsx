@@ -125,7 +125,16 @@ export default function Docs() {
       <Paragraph>
         Add <InlineCode>esqia/remark</InlineCode> after your other remark
         plugins and wrap your Next.js config with{" "}
-        <InlineCode>withEsqia</InlineCode>.
+        <InlineCode>withEsqia</InlineCode>. Also available for{" "}
+        <a
+          className="article-underline"
+          href="https://github.com/jakubkrehel/esqia#astro"
+          rel="noopener"
+          target="_blank"
+        >
+          Astro
+        </a>
+        .
       </Paragraph>
       <CodeBlock code={NEXT_CONFIG} lang="ts" title="next.config.ts" />
       <Paragraph>

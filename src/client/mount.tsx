@@ -1,15 +1,20 @@
 import { createRoot } from "react-dom/client";
 import { clientConfig } from "../shared/config";
+import { type Backend, nextBackend } from "./api";
 import { Chrome } from "./chrome";
 import { demoHost } from "./demo-page";
 import type { EsqiaProps } from "./index";
 import { liveHost } from "./live-host";
 import { CHROME_CSS, PAGE_CSS } from "./styles";
 
-export function mount({ demo, toolbar }: EsqiaProps) {
+export function mount({
+  backend = nextBackend(),
+  demo,
+  toolbar,
+}: EsqiaProps & { backend?: Backend }) {
   const editingHost = demo
     ? demoHost(demo.sources, clientConfig(demo))
-    : liveHost;
+    : liveHost(backend);
   const host = document.createElement("esqia-ui");
   const shadow = host.attachShadow({ mode: "open" });
   const chromeStyle = document.createElement("style");

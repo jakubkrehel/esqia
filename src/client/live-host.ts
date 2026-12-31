@@ -1,5 +1,5 @@
-import { WRAPPER } from "../shared/wrapper";
-import { sidecar } from "./api";
+import { PREVIEW, WRAPPER } from "../shared/wrapper";
+import type { Backend } from "./api";
 import { type Block, fileBlocks, hideBlock, showBlock } from "./blocks";
 import { LivePage, type LivePages } from "./live-page";
 import {
@@ -76,10 +76,11 @@ class OpenPages implements LivePages {
 const pages = new OpenPages();
 const unrefreshed = new Set<() => void>();
 
-export const liveHost: EditingHost = {
-  backend: sidecar,
+export const liveHost = (backend: Backend): EditingHost => ({
+  backend,
   sync: {
     applied: (edit) => pages.track(edit),
+    caughtUp: backend.refresh && catchesUp(backend.refresh),
     moving: (block, target) => previewed(block, previewMove(block, target)),
     open: (opening) => pages.open(opening),
     refreshes: true,
@@ -93,7 +94,16 @@ export const liveHost: EditingHost = {
       }
     },
   },
-};
+});
+
+function catchesUp(refresh: () => void) {
+  return ({ el, version }: Block) =>
+    new Promise<boolean>((resolve) => {
+      onRefresh(el, version, () => resolve(true));
+      setTimeout(() => resolve(false), STALLED_AFTER);
+      refresh();
+    });
+}
 
 function previewed({ el }: Block, restore: () => void): Preview {
   return (writtenAt) => {
@@ -130,6 +140,7 @@ function previewMove(block: Block, target: Block | null): () => void {
   for (const name of Object.values(WRAPPER)) {
     copy.removeAttribute(name);
   }
+  copy.setAttribute(PREVIEW, "");
   if (target) {
     target.el.before(copy);
   } else {

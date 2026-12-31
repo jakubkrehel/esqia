@@ -4,7 +4,7 @@ import { placeCaret, textRangeIn } from "../src/client/caret";
 import { createExtensions } from "../src/client/editor";
 import { parseRun } from "../src/client/parse-run";
 import { sampleTemplates } from "../src/client/templates";
-import { definitionSource, parseMdx } from "../src/shared/markdown";
+import { definitionSource, formatOf, parseFile } from "../src/shared/markdown";
 import { Path } from "../src/shared/ops";
 
 const opened: Editor[] = [];
@@ -15,18 +15,21 @@ afterEach(() => {
   }
 });
 
-function open(source: string): Editor {
-  const tree = parseMdx(source);
+function open(source: string, file = "post.md"): Editor {
+  const tree = parseFile(source, file);
+  const format = formatOf(file);
   const extensions = createExtensions({
     config: { marks: [], smartypants: false, snippets: [] },
+    format,
     slash: { onChange: () => undefined, onKeyDown: () => false },
     spacers: false,
-    templates: sampleTemplates("post.mdx", source, new Path("a", []), tree),
+    templates: sampleTemplates(file, source, new Path("a", []), tree),
   });
   const { doc } = parseRun(
     source,
     getSchema(extensions),
     false,
+    format,
     definitionSource(source, tree)
   );
   const editor = new Editor({
@@ -59,14 +62,14 @@ describe("a selection on the page", () => {
       "<ul>\n<li>\n<p>One</p>\n</li>\n<li>\n<p>Two</p>\n</li>\n</ul>",
     ],
     ["One ![Icon](/a.svg) Two", '<p>One <img src="/a.svg" alt="Icon"> Two</p>'],
-    ["One<br />Two", "<p>One<br>Two</p>"],
+    ["One<br>Two", "<p>One<br>Two</p>"],
     ["One  \nTwo", "<p>One<br>\nTwo</p>"],
-    ['One{" "}Two', "<p>One Two</p>"],
-    ["One{/* and */} Two", "<p>One Two</p>"],
-  ])("is selected in the editor of %j", (source, html) => {
+    ['One{" "}Two', "<p>One Two</p>", "post.mdx"],
+    ["One{/* and */} Two", "<p>One Two</p>", "post.mdx"],
+  ])("is selected in the editor of %j", (source, html, file?: string) => {
     document.body.innerHTML = html;
     const block = document.body.firstElementChild as HTMLElement;
-    const editor = open(source);
+    const editor = open(source, file);
     for (const word of ["One", "Two"]) {
       select(word);
       const range = textRangeIn(block);

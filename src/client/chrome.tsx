@@ -91,7 +91,12 @@ export function Chrome({
     () => false
   );
 
-  useEffect(() => session.load(), [session]);
+  useEffect(() => {
+    session.load();
+    return () => {
+      void session.close();
+    };
+  }, [session]);
 
   useEffect(() => {
     document.documentElement.dataset.esqiaMode = mode;

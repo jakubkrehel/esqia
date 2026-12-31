@@ -1,5 +1,6 @@
 import type {
   Definition,
+  Link,
   LinkReference,
   List,
   ListItem,
@@ -17,6 +18,7 @@ import {
   type Options,
   toMarkdown,
 } from "mdast-util-to-markdown";
+import remarkGfm from "remark-gfm";
 import remarkMdx from "remark-mdx";
 import remarkParse from "remark-parse";
 import remarkSmartypants from "remark-smartypants";
@@ -37,10 +39,28 @@ export const EDITABLE: ReadonlySet<BlockType> = new Set([
   "spacer",
 ]);
 
-const parser = unified().use(remarkParse).use(remarkMdx);
+export type Format = "md" | "mdx";
 
-export function parseMdx(source: string): Root {
-  return parser.parse(source);
+export function formatOf(file: string): Format {
+  return file.endsWith(".md") ? "md" : "mdx";
+}
+
+const parsers = {
+  md: unified().use(remarkParse).use(remarkGfm),
+  mdx: unified().use(remarkParse).use(remarkMdx),
+};
+
+export function parseMdx(source: string, format: Format = "mdx"): Root {
+  return parsers[format].parse(source);
+}
+
+const FRONTMATTER = /^(?:\s*\n)?(---|\+\+\+)\r?\n[\s\S]*?\n\1[ \t]*(?=\r?\n|$)/;
+
+export function parseFile(source: string, file: string): Root {
+  const body = source.replace(FRONTMATTER, (matter) =>
+    matter.replace(/[^\r\n]/g, " ")
+  );
+  return parseMdx(body, formatOf(file));
 }
 
 export function visit(node: Nodes, onNode: (node: Nodes) => void) {
@@ -111,7 +131,8 @@ type FlatListItem = Omit<ListItem, "children"> & { children: [Paragraph] };
 function isFlatList(list: List): list is FlatList {
   return list.children.every((item) => {
     const [only, ...rest] = item.children;
-    if (!only || rest.length > 0 || only.type !== "paragraph") {
+    const isTask = typeof item.checked === "boolean";
+    if (isTask || !only || rest.length > 0 || only.type !== "paragraph") {
       return false;
     }
     const first = only.children[0];
@@ -127,6 +148,7 @@ export type ListMarkers = Pick<
 export interface MarkdownStyle {
   definitions: string;
   emphasis: "*" | "_";
+  format: Format;
   lineEnding: string;
   smartypants: Smartypants;
   spacers: boolean;
@@ -180,6 +202,7 @@ export function detectStyle(
   return {
     definitions: definitionSource(source, tree),
     emphasis: counts.emphasis._ > counts.emphasis["*"] ? "_" : "*",
+    format: "mdx",
     lineEnding: lineEnding(source),
     smartypants: false,
     spacers: tree.children.some((node) => blockType(node) === "spacer"),
@@ -270,40 +293,77 @@ const text: Handle = (node, parent, state, info) =>
     .replace(ESCAPED_FOOTNOTE, "[$1]")
     .replace(ESCAPED_STRIKE, "~");
 
-const ADDRESS = /((?<![a-z])(?:https?:\/\/(?=[\p{L}\p{N}])|www\.)[^\s"<]+)/iu;
+const ADDRESS =
+  /((?<![a-z])(?:https?:\/\/(?=[\p{L}\p{N}])|www\.)(?:\\<|[^\s"<])+)/iu;
+const LINKED_BY = /:\/\/|(?<=www)\./gi;
 const ESCAPE = /\\([!-/:-@[-`{-~])/g;
 const ESCAPED_BRACKET = /\\[[\]]/;
+const SIGN = /[!-/:-@[-`{-~]/g;
+const PLAIN_SIGN = ",";
 
-function withBareAddresses(source: string, definitions: string): string {
+function withPlainSigns(value: string): string {
+  return value.replace(SIGN, PLAIN_SIGN);
+}
+
+function withBareAddresses(
+  source: string,
+  { definitions, format }: MarkdownStyle
+): string {
   const written = source.split(ADDRESS);
-  const bare = written.map((part, index) =>
-    index % 2 ? part.replace(ESCAPE, "$1") : part
+  const meant = written.map((part, index) =>
+    index % 2 ? part.replace(ESCAPE, PLAIN_SIGN) : part
   );
   const defined = ESCAPED_BRACKET.test(source) ? definitions : "";
-  const read = (parts: string[]) => meaningOf(defined + parts.join(""));
-  const meaning = bare.join("") === source ? null : read(written);
+  const read = (parts: string[]) => readingOf(defined + parts.join(""), format);
+  const meaning = meant.join("") === source ? null : read(meant);
   if (meaning === null) {
     return source;
   }
-  for (const [index, part] of bare.entries()) {
-    if (
-      part !== written[index] &&
-      read(written.with(index, part)) === meaning
-    ) {
-      written[index] = part;
+  for (const [index, part] of written.entries()) {
+    const form =
+      part !== meant[index] &&
+      formsOf(part).find((it) => read(meant.with(index, it)) === meaning);
+    if (form) {
+      written[index] = form;
+      meant[index] = form;
     }
   }
   return written.join("");
 }
 
-function meaningOf(source: string): string | null {
+function formsOf(address: string): string[] {
+  const bare = address.replace(ESCAPE, "$1");
+  const unlinked = address.replace(LINKED_BY, "\\$&");
+  return [bare, address, unlinked];
+}
+
+function readingOf(source: string, format: Format): string | null {
   try {
-    return JSON.stringify(parseMdx(source), (key, value) =>
-      key === "position" || key === "data" ? undefined : value
-    );
+    return meaningOf(parseMdx(source, format));
   } catch {
     return null;
   }
+}
+
+const NOT_IN_MEANING = new Set(["children", "data", "position"]);
+
+function meaningOf(node: Nodes): string {
+  if (node.type === "text") {
+    return withPlainSigns(node.value);
+  }
+  const children: Nodes[] = "children" in node ? node.children : [];
+  const inside = children.map(meaningOf).join("");
+  if (node.type === "link" && isBareLink(node)) {
+    return inside;
+  }
+  const own = JSON.stringify(node, (key, value) =>
+    NOT_IN_MEANING.has(key) ? undefined : value
+  );
+  return `${node.type === "link" ? withPlainSigns(own) : own}(${inside})`;
+}
+
+export function isBareLink({ children, position }: Link): boolean {
+  return children[0]?.position?.start.offset === position?.start.offset;
 }
 
 export function stringifyBlock(
@@ -317,11 +377,11 @@ export function stringifyBlock(
   const bare =
     (handle: Handle): Handle =>
     (...args) =>
-      withBareAddresses(handle(...args), style.definitions);
+      withBareAddresses(handle(...args), style);
   return toMarkdown({ children: [node], type: "root" } as Root, {
     ...markers,
     emphasis: style.emphasis,
-    extensions: [mdxToMarkdown()],
+    extensions: style.format === "mdx" ? [mdxToMarkdown()] : [],
     fence: "`",
     fences: true,
     handlers: {
