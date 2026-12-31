@@ -1,6 +1,7 @@
 import { type BlockType, EDITABLE } from "../shared/markdown";
 import type { BlockRange, Intent } from "../shared/ops";
 import {
+  BLOCK_SELECTOR,
   LIVE_SELECTOR,
   WRAPPER,
   type WrapperFields,
@@ -9,6 +10,7 @@ import {
 
 export interface Block extends WrapperFields {
   el: HTMLElement;
+  text: string | null;
 }
 
 export function readBlock(el: HTMLElement): Block {
@@ -17,6 +19,7 @@ export function readBlock(el: HTMLElement): Block {
     end: Number(el.getAttribute(WRAPPER.end)),
     file: el.getAttribute(WRAPPER.file) ?? "",
     start: Number(el.getAttribute(WRAPPER.start)),
+    text: el.textContent,
     type: (el.getAttribute(WRAPPER.type) ?? "block") as BlockType,
     version: el.getAttribute(WRAPPER.version) ?? "",
   };
@@ -83,14 +86,14 @@ export function moveIntent(block: Block, target: Block | null): Intent {
     blocks: fileBlocks(block.file).map(rangeOf),
     kind: "move",
     range: rangeOf(block),
-    target: target && rangeOf(readBlock(target.el)),
+    target: target && rangeOf(target),
   };
 }
 
 export function createWrapper(fields: WrapperFields, child: Node): HTMLElement {
   const wrapper = document.createElement("div");
-  showBlock(wrapper);
   stampWrapper(wrapper, fields);
+  showBlock(wrapper);
   wrapper.append(child);
   return wrapper;
 }
@@ -122,7 +125,11 @@ export function hideBlock(el: HTMLElement) {
 }
 
 export function showBlock(el: HTMLElement) {
-  el.style.setProperty("display", "contents");
+  if (el.matches(BLOCK_SELECTOR)) {
+    el.style.setProperty("display", "contents");
+  } else {
+    el.style.removeProperty("display");
+  }
 }
 
 export function isHidden(el: HTMLElement): boolean {

@@ -128,6 +128,26 @@ describe("sidecar", () => {
 
     expect(remote.headers.get("access-control-allow-origin")).toBeNull();
   });
+
+  it("keeps the byte order mark of a file out of its source", async () => {
+    const marked = "posts/hello/marked.mdx";
+    writeFileSync(path.join(root, marked), "\uFEFF# Hello\n");
+    const read = await (await call(`/source?file=${marked}`)).json();
+
+    expect(read.source).toBe("# Hello\n");
+
+    const op = { end: 7, expected: "Hello", start: 2, text: "Bye" };
+    const intent = { kind: "replace", op };
+    await call("/edit", json({ file: marked, hash: read.hash, intent }));
+
+    expect(readFileSync(path.join(root, marked), "utf8")).toBe("\uFEFF# Bye\n");
+
+    await call("/undo", json({ file: marked }));
+
+    expect(readFileSync(path.join(root, marked), "utf8")).toBe(
+      "\uFEFF# Hello\n"
+    );
+  });
 });
 
 describe("remote", () => {

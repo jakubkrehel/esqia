@@ -78,7 +78,8 @@ export class Run extends Store<boolean> {
     const { doc, originals } = parseRun(
       source.slice(range.start, range.end),
       getSchema(extensions),
-      config.smartypants
+      config.smartypants,
+      style.definitions
     );
     this.editor = new Editor({
       content: doc.toJSON(),
@@ -135,6 +136,10 @@ export class Run extends Store<boolean> {
     if (!(this.editor.isDestroyed || this.closing)) {
       this.editor.setEditable(editable && !this.refused);
     }
+  }
+
+  get isClosing() {
+    return this.closing !== null;
   }
 
   close(): Closing<void> {

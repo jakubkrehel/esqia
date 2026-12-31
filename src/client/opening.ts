@@ -42,7 +42,11 @@ export class OpeningLocator {
     selected: Selected
   ): Promise<Located> {
     const rendered = fileBlocks(target.block.file);
-    const block = follow(edits, target.block, rendered);
+    const block =
+      follow(edits, target.block, rendered) ?? inPlace(target.block, rendered);
+    if (!block && target.block.el.isConnected) {
+      return BEHIND;
+    }
     const placed = block && place(target.at, block, rendered);
     if (!placed) {
       return GONE;
@@ -91,16 +95,38 @@ export class OpeningLocator {
   }
 }
 
-function follow(edits: FileEdits, block: Block, rendered: Block[]) {
+export function pressed(block: Block): Block {
+  return onlyBlock(fileBlocks(block.file), block.text)
+    ? block
+    : { ...block, text: null };
+}
+
+export function follow(
+  edits: FileEdits,
+  block: Block,
+  rendered = fileBlocks(block.file)
+): Block | null {
   const version = rendered[0]?.version;
   const path =
     version === undefined
       ? null
       : edits.pathBetween(block.file, block.version, version);
-  if (path) {
-    return blockAhead(path, block, rendered);
-  }
-  return block.el.isConnected ? readBlock(block.el) : null;
+  return (
+    (path && blockAhead(path, block, rendered)) ??
+    onlyBlock(rendered, block.text)
+  );
+}
+
+function onlyBlock(blocks: Block[], text: string | null): Block | null {
+  const [block, twin] = blocks.filter((other) => other.text === text);
+  return block && !twin ? block : null;
+}
+
+function inPlace({ el, text }: Block, rendered: Block[]): Block | undefined {
+  const elsewhere = rendered.some((other) => other.text === text);
+  return text === null || elsewhere
+    ? undefined
+    : rendered.find((other) => other.el === el);
 }
 
 function place(

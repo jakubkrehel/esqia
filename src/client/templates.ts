@@ -281,6 +281,9 @@ function textTemplate(sample: HTMLElement): Rendered {
     ) {
       break;
     }
+    if (only.tagName === "P") {
+      holder.replaceChildren(...holder.children);
+    }
     holder = only;
   }
   holder.replaceChildren();

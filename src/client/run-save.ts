@@ -1,4 +1,10 @@
-import type { BlockRange, Intent, Op } from "../shared/ops";
+import {
+  type BlockRange,
+  type Intent,
+  lineEnding,
+  type Op,
+  spaceBelow,
+} from "../shared/ops";
 import { ConflictError, errorText } from "./api";
 import type { Closing, Read, RunEdits, RunOpening, Write } from "./file-edits";
 import type { PageSync, RunPage } from "./page";
@@ -14,6 +20,7 @@ export class RunSave implements RunEdits {
   private readonly read: Read;
   private readonly page: RunPage;
   private readonly prefix: string;
+  private readonly suffix: string;
   private readonly replacing: boolean;
   private readonly group = Math.random().toString(36).slice(2);
   private start: number;
@@ -32,7 +39,8 @@ export class RunSave implements RunEdits {
     this.read = read;
     this.page = opening.page;
     this.replacing = at === "run";
-    this.prefix = this.replacing ? "" : "\n\n";
+    this.prefix = this.replacing ? "" : lineEnding(source).repeat(2);
+    this.suffix = this.replacing ? "" : spaceBelow(source, range.end);
     this.start = range.start;
     this.current = source.slice(range.start, range.end);
     this.hash = version;
@@ -131,7 +139,7 @@ export class RunSave implements RunEdits {
   }
 
   private next(body: string, closing: boolean): Intent | null {
-    const text = body && this.prefix + body;
+    const text = body && this.prefix + body + this.suffix;
     if (closing && this.replacing && text === "") {
       return { expected: this.current, kind: "remove", range: this.range };
     }

@@ -74,6 +74,7 @@ class OpenPages implements LivePages {
 }
 
 const pages = new OpenPages();
+const unrefreshed = new Set<() => void>();
 
 export const liveHost: EditingHost = {
   backend: sidecar,
@@ -86,7 +87,11 @@ export const liveHost: EditingHost = {
       hideBlock(block.el);
       return previewed(block, () => showBlock(block.el));
     },
-    reverted: () => undefined,
+    reverted: () => {
+      for (const restore of unrefreshed) {
+        restore();
+      }
+    },
   },
 };
 
@@ -107,12 +112,17 @@ function onRefresh(el: HTMLElement, version: string, then: () => void) {
     then();
     return;
   }
+  const done = () => {
+    unwatch();
+    unrefreshed.delete(done);
+    then();
+  };
   const unwatch = watchBlocks(() => {
     if (refreshed()) {
-      unwatch();
-      then();
+      done();
     }
   });
+  unrefreshed.add(done);
 }
 
 function previewMove(block: Block, target: Block | null): () => void {

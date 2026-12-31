@@ -358,3 +358,24 @@ describe("MDX pipeline fixtures", () => {
     expect(tree.children.map((node) => node.type)).toEqual(before);
   });
 });
+
+describe("the wrappers around blocks", () => {
+  const compile = (source: string) =>
+    String(
+      compileSync(
+        { path: path.join(process.cwd(), "post.mdx"), value: source },
+        { remarkPlugins: [remarkEsqia] }
+      )
+    );
+
+  it("stay plain elements on a site with its own div component", () => {
+    expect(compile("Text")).not.toContain("_components.div");
+  });
+
+  it("have the same version with and without a byte order mark", () => {
+    const version = (source: string) =>
+      new RegExp(`"${WRAPPER.version}": "(\\w+)"`).exec(compile(source))?.[1];
+
+    expect(version("\uFEFFText")).toBe(version("Text"));
+  });
+});
