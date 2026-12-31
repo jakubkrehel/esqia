@@ -20,6 +20,7 @@ interface SlashMenuSnippet {
 
 export interface EsqiaOptions {
   marks?: ToolbarMark[];
+  remote?: boolean;
   smartypants?: Smartypants;
   snippets?: SlashMenuSnippet[];
 }

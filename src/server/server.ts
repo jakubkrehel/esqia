@@ -156,6 +156,11 @@ function isPrivateOrigin(origin: string): boolean {
   }
 }
 
+function isSamePage(origin: string, req: IncomingMessage): boolean {
+  const host = req.headers["x-forwarded-host"];
+  return URL.canParse(origin) && new URL(origin).host === host;
+}
+
 async function handle(
   req: IncomingMessage,
   res: ServerResponse,
@@ -181,7 +186,11 @@ async function handle(
     return send(res, 200, { name: "esqia", root: context.root });
   }
 
-  if (origin && !isPrivateOrigin(origin)) {
+  const allowed =
+    !origin ||
+    isPrivateOrigin(origin) ||
+    (context.options.remote === true && isSamePage(origin, req));
+  if (!allowed) {
     return send(res, 403, { error: "Origin not allowed." });
   }
   if (req.headers["x-esqia-token"] !== context.token) {
@@ -193,7 +202,7 @@ async function handle(
       return send(res, 200, clientConfig(context.options));
 
     case "POST /configure":
-      if (origin) {
+      if (origin || req.headers["x-forwarded-host"]) {
         return send(res, 403, {
           error: "Only the dev server can reconfigure the sidecar.",
         });
