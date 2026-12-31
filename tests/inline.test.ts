@@ -131,6 +131,17 @@ describe.each(["post.md", "post.mdx"])("references in %s", (file) => {
     );
   });
 
+  it("keeps a footnote in the text of a link", () => {
+    const { save } = openFirstBlock(
+      "Read [the study[^1]](https://a.com/study) first\n\n[^1]: One.",
+      file
+    );
+
+    expect(save(type("!"))).toBe(
+      "Read [the study[^1]](https://a.com/study) first!\n\n[^1]: One."
+    );
+  });
+
   it("still escapes brackets that would turn into a link", () => {
     const { save } = openFirstBlock(`See${DOCS}`, file);
 
@@ -154,8 +165,32 @@ describe.each(["post.md", "post.mdx"])("web addresses in %s", (file) => {
     "Allow www.*.example.com/* and https://$HOST/\\*/\\* first",
     "See [https://example.com/a\\[b](https://example.com/c) first",
     "See [https://example.com/a\\]b](https://example.com/c) first",
+    "See [Rust](https://en.wikipedia.org/wiki/Rust_(programming_language)) too",
+    "_https://example.com/[slug]_ first",
+    "Read https://example.com/\\*draft\\* first",
+    "- Read https://example.com/\\_\\_init\\_\\_ first\n- Two",
+    "Read https://example.com/\\{slug} first",
+    "Read https://example.com/\\*draft\\* or https://example.com/_posts first",
+    'Read <a href="https://example.com/_a">https://example.com/_a</a> first',
+    "Read `https://example.com/\\*a\\*` and https://example.com/_a first",
+    'Read <a href="https://example.com/\\*a\\*">https://example.com/_a</a> first',
+    "Read ![A](https://example.com/\\_a) and https://example.com/_a first",
+    "Read https://example.com/~user/_a or https://example.com/#:~:text=b first",
+    "~~https://example.com/_a~~ and ~https://example.com/_b~ first",
+    "~~https://example.com/_posts~~: gone",
+    "It takes ~5 minutes: https://vercel.com/[team]/~/settings first",
+    "Read https://vercel.com/[team]/~/a or https://vercel.com/[team]/~/b first",
   ])("keeps %j when the text around it changes", (source) => {
     expect(openFirstBlock(source, file).save(type("!"))).toBe(`${source}!`);
+  });
+
+  it("keeps a bracket from turning into a link", () => {
+    const { save } = openFirstBlock(
+      `Read https://a.com/\\[docs] now${DOCS}`,
+      file
+    );
+
+    expect(save(type("!"))).toBe(`Read https://a.com/\\[docs] now!${DOCS}`);
   });
 
   it("follows the text when an address is corrected", () => {
@@ -173,6 +208,31 @@ describe.each(["post.md", "post.mdx"])("web addresses in %s", (file) => {
       "See https://example.com/_a and \\_b\\_"
     );
   });
+});
+
+describe("an address typed into the editor", () => {
+  it.each([
+    ["post.md", "See https://example.com/*draft* now"],
+    ["post.mdx", "See https://example.com/\\*draft\\* now"],
+    ["post.md", "See https://a_b.c_d/\\*draft\\* now"],
+    ["post.md", "See https://a.com/*, https\\://b.com/\\*"],
+    ["post.md", "See https\\://a.com/\\<id> now"],
+    ["post.md", "See www\\.a.com/\\<id> now"],
+  ])("reads the same in %s as %j", (file, written) => {
+    const { save } = openFirstBlock("See", file);
+
+    expect(save(type(written.replaceAll("\\", "").slice(3)))).toBe(written);
+  });
+});
+
+test.each([
+  "Read https://example.com/?a=1&amp;b=2 first",
+  "Read https://example.com/_a_ or https://example.com/_b_, not both",
+  "Read **https://example.com/*** first",
+  "Allow <https://example.com/*> and https://example.org/* first",
+  "Compare https://a.com/_posts->https://b.com/_posts first",
+])("keeps %j in a .md file when the text around it changes", (source) => {
+  expect(openFirstBlock(source, "post.md").save(type("!"))).toBe(`${source}!`);
 });
 
 describe.each(["post.md", "post.mdx"])("struck text in %s", (file) => {

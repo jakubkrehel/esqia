@@ -1,7 +1,7 @@
 import { Editor, getSchema } from "@tiptap/core";
 import { NodeSelection, Selection } from "@tiptap/pm/state";
 import type { ClientConfig } from "../shared/config";
-import { definitionSource, detectStyle, formatOf } from "../shared/markdown";
+import { detectStyle, formatOf } from "../shared/markdown";
 import type { BlockRange } from "../shared/ops";
 import type { Block } from "./blocks";
 import { placeCaret } from "./caret";
@@ -82,7 +82,7 @@ export class Run extends Store<boolean> {
       getSchema(extensions),
       config.smartypants,
       style.format,
-      definitionSource(source, options.tree)
+      style.definitions
     );
     this.editor = new Editor({
       content: doc.toJSON(),

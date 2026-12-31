@@ -1,11 +1,19 @@
 import { Editor, getSchema } from "@tiptap/core";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { placeCaret, textRangeIn } from "../src/client/caret";
 import { createExtensions } from "../src/client/editor";
 import { parseRun } from "../src/client/parse-run";
 import { sampleTemplates } from "../src/client/templates";
 import { definitionSource, formatOf, parseFile } from "../src/shared/markdown";
 import { Path } from "../src/shared/ops";
+
+const opened: Editor[] = [];
+
+afterEach(() => {
+  for (const editor of opened.splice(0)) {
+    editor.destroy();
+  }
+});
 
 function open(source: string, file = "post.md"): Editor {
   const tree = parseFile(source, file);
@@ -24,11 +32,13 @@ function open(source: string, file = "post.md"): Editor {
     format,
     definitionSource(source, tree)
   );
-  return new Editor({
+  const editor = new Editor({
     content: doc.toJSON(),
     element: document.createElement("div"),
     extensions,
   });
+  opened.push(editor);
+  return editor;
 }
 
 function select(word: string) {

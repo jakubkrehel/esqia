@@ -1,5 +1,6 @@
 import type {
   Definition,
+  Link,
   LinkReference,
   List,
   ListItem,
@@ -145,6 +146,7 @@ export type ListMarkers = Pick<
 >;
 
 export interface MarkdownStyle {
+  definitions: string;
   emphasis: "*" | "_";
   format: Format;
   smartypants: Smartypants;
@@ -197,6 +199,7 @@ export function detectStyle(
     }
   });
   return {
+    definitions: definitionSource(source, tree),
     emphasis: counts.emphasis._ > counts.emphasis["*"] ? "_" : "*",
     format: "mdx",
     smartypants: false,
@@ -270,22 +273,87 @@ function identifierOf(label: string): string {
     .toLowerCase();
 }
 
-const ESCAPED_FOOTNOTE = /\\\[(?=\^[^\s\]]+\])/g;
+const ESCAPED_FOOTNOTE = /\\\[(\^[^\s\]]+?)\\?\]/g;
 const ESCAPED_STRIKE = /(?<!\\)\\~(?!~~)/g;
-const BARE_ADDRESS = /\b(?:https?:\/\/(?=[\p{L}\p{N}])|www\.)[^\s<]+/giu;
-const ESCAPED_IN_ADDRESS = /\\(?=[*_[])/g;
 
-const text: Handle = (node, parent, state, info) => {
-  const value = defaultHandlers
+const text: Handle = (node, parent, state, info) =>
+  defaultHandlers
     .text(node, parent, state, info)
-    .replace(ESCAPED_FOOTNOTE, "[")
+    .replace(ESCAPED_FOOTNOTE, "[$1]")
     .replace(ESCAPED_STRIKE, "~");
-  return state.stack.includes("label")
-    ? value
-    : value.replace(BARE_ADDRESS, (address) =>
-        address.replace(ESCAPED_IN_ADDRESS, "")
-      );
-};
+
+const ADDRESS =
+  /((?<![a-z])(?:https?:\/\/(?=[\p{L}\p{N}])|www\.)(?:\\<|[^\s"<])+)/iu;
+const LINKED_BY = /:\/\/|(?<=www)\./gi;
+const ESCAPE = /\\([!-/:-@[-`{-~])/g;
+const ESCAPED_BRACKET = /\\[[\]]/;
+const SIGN = /[!-/:-@[-`{-~]/g;
+const PLAIN_SIGN = ",";
+
+function withPlainSigns(value: string): string {
+  return value.replace(SIGN, PLAIN_SIGN);
+}
+
+function withBareAddresses(
+  source: string,
+  { definitions, format }: MarkdownStyle
+): string {
+  const written = source.split(ADDRESS);
+  const meant = written.map((part, index) =>
+    index % 2 ? part.replace(ESCAPE, PLAIN_SIGN) : part
+  );
+  const defined = ESCAPED_BRACKET.test(source) ? definitions : "";
+  const read = (parts: string[]) => readingOf(defined + parts.join(""), format);
+  const meaning = meant.join("") === source ? null : read(meant);
+  if (meaning === null) {
+    return source;
+  }
+  for (const [index, part] of written.entries()) {
+    const form =
+      part !== meant[index] &&
+      formsOf(part).find((it) => read(meant.with(index, it)) === meaning);
+    if (form) {
+      written[index] = form;
+      meant[index] = form;
+    }
+  }
+  return written.join("");
+}
+
+function formsOf(address: string): string[] {
+  const bare = address.replace(ESCAPE, "$1");
+  const unlinked = address.replace(LINKED_BY, "\\$&");
+  return [bare, address, unlinked];
+}
+
+function readingOf(source: string, format: Format): string | null {
+  try {
+    return meaningOf(parseMdx(source, format));
+  } catch {
+    return null;
+  }
+}
+
+const NOT_IN_MEANING = new Set(["children", "data", "position"]);
+
+function meaningOf(node: Nodes): string {
+  if (node.type === "text") {
+    return withPlainSigns(node.value);
+  }
+  const children: Nodes[] = "children" in node ? node.children : [];
+  const inside = children.map(meaningOf).join("");
+  if (node.type === "link" && isBareLink(node)) {
+    return inside;
+  }
+  const own = JSON.stringify(node, (key, value) =>
+    NOT_IN_MEANING.has(key) ? undefined : value
+  );
+  return `${node.type === "link" ? withPlainSigns(own) : own}(${inside})`;
+}
+
+export function isBareLink({ children, position }: Link): boolean {
+  return children[0]?.position?.start.offset === position?.start.offset;
+}
 
 export function stringifyBlock(
   node: RootContent,
@@ -295,13 +363,24 @@ export function stringifyBlock(
   if (node.type === "raw") {
     return node.value;
   }
+  const bare =
+    (handle: Handle): Handle =>
+    (...args) =>
+      withBareAddresses(handle(...args), style);
   return toMarkdown({ children: [node], type: "root" } as Root, {
     ...markers,
     emphasis: style.emphasis,
     extensions: style.format === "mdx" ? [mdxToMarkdown()] : [],
     fence: "`",
     fences: true,
-    handlers: { jsxWrap, linkReference, raw, text } as never,
+    handlers: {
+      heading: bare(defaultHandlers.heading),
+      jsxWrap,
+      linkReference,
+      paragraph: bare(defaultHandlers.paragraph),
+      raw,
+      text,
+    } as never,
     rule: "-",
     strong: style.strong,
   })

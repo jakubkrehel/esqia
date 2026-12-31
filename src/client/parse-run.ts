@@ -9,6 +9,7 @@ import {
   definitionsIn,
   type FlatList,
   type Format,
+  isBareLink,
   parseMdx,
   visit,
 } from "../shared/markdown";
@@ -192,7 +193,6 @@ type JsonMark = NonNullable<JSONContent["marks"]>[number];
 
 const AFTER_TILDES = /[^~].*/s;
 const TAG_NAME = /^<([\w.:-]+)/;
-const WRITTEN_LINK = /^[[<]/;
 
 function inlineToJson(
   nodes: PhrasingContent[],
@@ -256,12 +256,11 @@ function inlineToJson(
           },
           type: "link",
         };
-        const isBare = !WRITTEN_LINK.test(sliceOf(node, source));
         out.push(
           ...inlineToJson(
             node.children,
             source,
-            isBare ? marks : [...marks, link]
+            isBareLink(node) ? marks : [...marks, link]
           )
         );
         break;
