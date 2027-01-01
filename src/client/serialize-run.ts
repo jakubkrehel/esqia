@@ -142,7 +142,9 @@ function inlineToMdast(block: PMNode, style: MarkdownStyle): PhrasingContent[] {
     const closed = ({ depth, mark }: Layer) =>
       depth > timesIn(marksOf(stack), mark);
     const layers = layersOf(
-      child.marks.filter((mark) => mark.type.name !== "code")
+      child.marks.filter(
+        (mark) => mark.type.name !== "code" && mark.type.name !== "literal"
+      )
     );
     const whole = layers
       .filter((layer) => closed(layer) && !canSplit(layer))
@@ -175,6 +177,15 @@ function inlineToMdast(block: PMNode, style: MarkdownStyle): PhrasingContent[] {
     const parent = stack.at(-1)?.children ?? root;
     if (child.isText) {
       const isCode = child.marks.some((mark) => mark.type.name === "code");
+      const literal = child.marks.find((mark) => mark.type.name === "literal");
+      if (literal && !isCode) {
+        const { raw } = literal.attrs;
+        const sign = raw === "&amp;" ? "&" : raw.slice(-1);
+        if (sign && child.text === sign.repeat(child.nodeSize)) {
+          parent.push({ type: "raw", value: raw.repeat(child.nodeSize) });
+          continue;
+        }
+      }
       parent.push(
         isCode
           ? { type: "inlineCode", value: child.text ?? "" }
@@ -272,7 +283,7 @@ export function writtenBlocks(doc: PMNode): { node: PMNode; offset: number }[] {
 
   return children.filter(({ node }, index) => {
     if (!(node.isAtom || hasInline(node))) {
-      return false;
+      return node.attrs.keepEmpty === true;
     }
     if (node.type.name !== "spacer" || node.attrs.id || !node.attrs.auto) {
       return true;

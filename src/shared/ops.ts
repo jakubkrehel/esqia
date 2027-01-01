@@ -65,8 +65,8 @@ export function lineEnding(source: string): string {
   return /\r?\n/.exec(source)?.[0] ?? "\n";
 }
 
-const TEXT_ON_NEXT_LINE = /^[ \t]*\r?\n[ \t]*\S/;
-const TEXT_ON_LAST_LINE = /\S[ \t]*\r?\n$/;
+const TEXT_ON_NEXT_LINE = /^[ \t]*\r?\n[ \t]*[^ \t\r\n]/;
+const TEXT_ON_LAST_LINE = /[^ \t\r\n][ \t]*\r?\n$/;
 
 export function spaceBelow(source: string, end: number): string {
   return TEXT_ON_NEXT_LINE.test(source.slice(end)) ? lineEnding(source) : "";
@@ -117,6 +117,10 @@ export function removeOps(
   let { start, end } = range;
   while (start > 0 && BLANK.test(source[start - 1] ?? "")) {
     start--;
+  }
+  const newline = source.indexOf("\n", start);
+  if (start > 0 && newline >= 0 && newline < range.start) {
+    start = source[newline - 1] === "\r" ? newline - 1 : newline;
   }
   while (end < source.length && BLANK.test(source[end] ?? "")) {
     end++;

@@ -22,7 +22,9 @@ import {
   Placeholder,
   UndoRedo,
 } from "@tiptap/extensions";
-import type { DOMOutputSpec } from "@tiptap/pm/model";
+import type { DOMOutputSpec, Fragment, Node as PMNode } from "@tiptap/pm/model";
+import { Plugin } from "@tiptap/pm/state";
+import { ReplaceStep } from "@tiptap/pm/transform";
 import Suggestion from "@tiptap/suggestion";
 import type { ClientConfig } from "../shared/config";
 import { type Format, LINE_BREAK } from "../shared/markdown";
@@ -33,6 +35,8 @@ import { jsxBlockPreview, type Rendered, type Templates } from "./templates";
 const blockId = {
   id: { default: null, keepOnSplit: false, rendered: false },
 };
+
+const keepEmpty = { default: false, keepOnSplit: false, rendered: false };
 
 export interface SlashHandlers {
   onChange: (slash: SlashState | null) => void;
@@ -66,6 +70,7 @@ export function createExtensions({
     Heading.extend({
       addAttributes: () => ({
         ...blockId,
+        keepEmpty,
         level: { default: 2, rendered: false },
       }),
       renderHTML: ({ node }) =>
@@ -74,6 +79,7 @@ export function createExtensions({
     CodeBlock.extend({
       addAttributes: () => ({
         ...blockId,
+        keepEmpty,
         language: { default: null, rendered: false },
         meta: { default: null, rendered: false },
       }),
@@ -145,10 +151,17 @@ export function createExtensions({
       excludes: "",
       renderHTML: () => spec(templates.mark("code")),
     }),
+    Mark.create({
+      addAttributes: () => ({ raw: { default: "", rendered: false } }),
+      inclusive: false,
+      name: "literal",
+      renderHTML: () => ["span", 0],
+    }),
     Link.extend({
       addAttributes() {
         return {
           ...this.parent?.(),
+          key: { default: 0, rendered: false },
           order: { default: 0, rendered: false },
           reference: { default: null, rendered: false },
         };
@@ -215,6 +228,7 @@ export function createExtensions({
       priority: 1000,
     }),
     Extension.create({
+      addProseMirrorPlugins: () => [keepWrappers()],
       addKeyboardShortcuts() {
         return {
           Backspace: ({ editor }) => {
@@ -245,6 +259,57 @@ export function createExtensions({
       name: "esqiaKeys",
     }),
   ];
+}
+
+function commonWrappers(replaced: Fragment, inserted: PMNode) {
+  return (replaced.firstChild?.marks ?? []).filter(
+    (mark) =>
+      (mark.type.name === "link" || mark.type.name === "jsx") &&
+      !mark.type.isInSet(inserted.marks) &&
+      replaced.content.every((node) => node.isText && mark.isInSet(node.marks))
+  );
+}
+
+function keepWrappers(): Plugin {
+  return new Plugin({
+    appendTransaction(transactions, before, after) {
+      const { $from, $to, empty, from, to } = before.selection;
+      const [transaction] = transactions;
+      const step = transaction?.steps[0];
+      if (
+        !$from.sameParent($to) ||
+        transactions.length !== 1 ||
+        transaction.steps.length !== 1 ||
+        transaction.getMeta("uiEvent") ||
+        !(step instanceof ReplaceStep) ||
+        step.from !== from ||
+        step.to !== to ||
+        step.slice.content.childCount !== 1 ||
+        !step.slice.content.firstChild?.isText
+      ) {
+        return null;
+      }
+
+      const inserted = step.slice.content.firstChild;
+      if (empty) {
+        const continuing = before.storedMarks?.some(
+          (mark) =>
+            (mark.type.name === "link" || mark.type.name === "jsx") &&
+            mark.isInSet(inserted.marks)
+        );
+        return continuing ? after.tr.setStoredMarks(inserted.marks) : null;
+      }
+
+      const replaced = before.doc.slice(from, to).content;
+      const tr = after.tr;
+      for (const mark of commonWrappers(replaced, inserted)) {
+        tr.addMark(from, from + inserted.nodeSize, mark);
+      }
+      return tr.docChanged
+        ? tr.setStoredMarks(tr.doc.nodeAt(from)?.marks ?? [])
+        : null;
+    },
+  });
 }
 
 function slashSuggestion(editor: Editor, slash: SlashHandlers) {

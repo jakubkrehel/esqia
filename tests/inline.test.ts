@@ -444,3 +444,48 @@ test.each(["post.md", "post.mdx"])(
     );
   }
 );
+
+describe.each(["post.md", "post.mdx"])("unrelated syntax in %s", (file) => {
+  it.each([
+    "x [a](u)[b](u)",
+    "x [](a)",
+    "x \\~a\\~",
+    "x \\~\\~old\\~\\~",
+    "x https://a.com/?a=1&amp;b=2",
+    "x\n\n#",
+    "x\n\n[](/empty)",
+  ])("keeps the rest of %j", (source) => {
+    const { save } = openSource(source, file);
+
+    expect(save(replace("x", "y"))).toBe(source.replace("x", "y"));
+  });
+
+  it("keeps a literal footnote literal", () => {
+    const source = "x \\[^a]\n\n[^a]: a";
+    const { save } = openFirstBlock(source, file);
+
+    expect(save(replace("x", "y"))).toBe(source.replace("x", "y"));
+  });
+
+  it.each(["&#160;", "\\&copy;"])("keeps a literal note after %s", (entity) => {
+    const source = `x ${entity} \\[^a]\n\n[^a]: a`;
+    const { save } = openFirstBlock(source, file);
+
+    expect(save(replace("x", "y"))).toContain("\\[^a]");
+  });
+
+  it.each(["#", "```\n```", "[](/empty)"])(
+    "can close %j unchanged",
+    (source) => {
+      const { save } = openSource(source, file);
+
+      expect(save((tr) => tr)).toBe(source);
+    }
+  );
+
+  it("still lets a writer clear an existing paragraph", () => {
+    const { save } = openSource("x", file);
+
+    expect(save(replace("x", ""))).toBe("");
+  });
+});

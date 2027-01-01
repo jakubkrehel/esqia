@@ -1,6 +1,8 @@
 import { Editor, getSchema } from "@tiptap/core";
 import { afterEach, describe, expect, it } from "vitest";
+import { fileBlocks } from "../src/client/blocks";
 import { placeCaret, textRangeIn } from "../src/client/caret";
+import { renderClosedRun } from "../src/client/demo-render";
 import { createExtensions } from "../src/client/editor";
 import { parseRun } from "../src/client/parse-run";
 import { sampleTemplates } from "../src/client/templates";
@@ -106,5 +108,66 @@ describe("a click on the page", () => {
     const { doc } = editor.state;
 
     expect(doc.textBetween(0, doc.content.size, "|", "?")).toBe(typed);
+  });
+});
+
+describe("typing over a selection", () => {
+  it.each([
+    ["See [x](/guide) now", "link"],
+    ["See <kbd>x</kbd> now", "jsx"],
+  ])("keeps the wrapper in %j for the replacement", (source, name) => {
+    const editor = open(source);
+    editor.commands.setTextSelection({ from: 5, to: 6 });
+    for (const letter of "the handbook") {
+      editor.view.dispatch(editor.state.tr.insertText(letter));
+    }
+
+    expect(editor.state.doc.nodeAt(5)?.marks[0]?.type.name).toBe(name);
+    expect(editor.state.doc.nodeAt(16)?.marks[0]?.type.name).toBe(name);
+    expect(editor.state.doc.nodeAt(17)?.marks).toEqual([]);
+  });
+
+  it("does not extend a link over a mixed selection", () => {
+    const editor = open("See [x](/guide) now");
+    editor.commands.setTextSelection({ from: 5, to: 8 });
+    editor.view.dispatch(editor.state.tr.insertText("a"));
+
+    expect(editor.state.doc.nodeAt(5)?.marks).toEqual([]);
+  });
+
+  it("leaves typing just outside a link unlinked", () => {
+    const editor = open("See [x](/guide) now");
+    editor.commands.setTextSelection(6);
+    editor.view.dispatch(editor.state.tr.insertText("a"));
+
+    expect(editor.state.doc.nodeAt(6)?.marks).toEqual([]);
+  });
+});
+
+describe("closing the demo editor", () => {
+  it.each([
+    ["First.\n\n##\n\nLast.", "h2"],
+    ["```\n```", "pre"],
+  ])("keeps the empty block in %j", (source, tag) => {
+    const file = "post.md";
+    const editor = open(source, file);
+    const root = document.createElement("div");
+    document.body.replaceChildren(root);
+
+    renderClosedRun({
+      editor,
+      file,
+      range: { end: source.length, start: 0 },
+      root,
+      text: source,
+      version: "initial",
+    });
+
+    const blocks = fileBlocks(file);
+
+    expect(blocks.map(({ start, end }) => source.slice(start, end))).toEqual(
+      source.split("\n\n")
+    );
+    expect(document.body.querySelector(tag)).not.toBeNull();
   });
 });

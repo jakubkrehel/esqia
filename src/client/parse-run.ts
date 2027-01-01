@@ -1,6 +1,6 @@
 import type { JSONContent } from "@tiptap/core";
 import type { Node as PMNode, Schema } from "@tiptap/pm/model";
-import type { PhrasingContent, Root, RootContent } from "mdast";
+import type { Heading, Link, PhrasingContent, Root, RootContent } from "mdast";
 import type { MdxJsxTextElement } from "mdast-util-mdx-jsx";
 import type { Smartypants } from "../shared/config";
 import {
@@ -94,16 +94,17 @@ function blockToJson(node: RootContent, source: string): JSONContent {
         ),
         type: "paragraph",
       };
-    case "heading":
+    case "heading": {
+      const heading = node as Heading;
       return {
-        attrs: { level: (node as { depth: number }).depth },
-        content: inlineToJson(
-          (node as { children: PhrasingContent[] }).children,
-          source,
-          []
-        ),
+        attrs: {
+          keepEmpty: heading.children.length === 0,
+          level: heading.depth,
+        },
+        content: inlineToJson(heading.children, source, []),
         type: "heading",
       };
+    }
     case "code": {
       const code = node as {
         lang?: string | null;
@@ -111,7 +112,11 @@ function blockToJson(node: RootContent, source: string): JSONContent {
         value: string;
       };
       return {
-        attrs: { language: code.lang ?? null, meta: code.meta ?? null },
+        attrs: {
+          keepEmpty: code.value === "",
+          language: code.lang ?? null,
+          meta: code.meta ?? null,
+        },
         content: code.value
           ? [{ text: withoutReturns(code.value), type: "text" }]
           : undefined,
@@ -227,6 +232,62 @@ function tagMark(
   };
 }
 
+function linkMark(
+  node: Link,
+  marks: JsonMark[],
+  previous: JSONContent | undefined
+): JsonMark {
+  const beside = previous?.marks?.find((mark) => mark.type === "link");
+  return {
+    attrs: {
+      href: node.url,
+      key: (beside?.attrs?.key ?? -1) + 1,
+      order: orderInside(marks),
+      reference: node.data?.reference ?? null,
+      title: node.title ?? null,
+    },
+    type: "link",
+  };
+}
+
+const LITERAL = /\\~|\\\[(?=\^)|&amp;/;
+const SPELLINGS = /\\\\|\\~|\\\[(?=\^)|\\&|&amp;|[~[&]/g;
+const SIGNS = /[~[&]/g;
+
+function literalText(
+  value: string,
+  raw: string,
+  text: (part: string, extra?: JsonMark[]) => void
+) {
+  if (raw === value || !LITERAL.test(raw)) {
+    text(value);
+    return;
+  }
+  const spellings = new Map<string, string[]>();
+  for (const [part] of raw.matchAll(SPELLINGS)) {
+    const sign = part === "&amp;" ? "&" : part.slice(-1);
+    const list = spellings.get(sign) ?? [];
+    list.push(part);
+    spellings.set(sign, list);
+  }
+  for (const [sign, list] of spellings) {
+    if (value.split(sign).length !== list.length + 1) {
+      spellings.delete(sign);
+    }
+  }
+
+  let start = 0;
+  for (const { index, 0: sign } of value.matchAll(SIGNS)) {
+    const source = spellings.get(sign)?.shift();
+    if (source && source.length > 1 && source !== "\\&") {
+      text(value.slice(start, index));
+      text(sign, [{ attrs: { raw: source }, type: "literal" }]);
+      start = index + 1;
+    }
+  }
+  text(value.slice(start));
+}
+
 function inlineToJson(
   nodes: PhrasingContent[],
   source: string,
@@ -256,7 +317,7 @@ function inlineToJson(
   for (const node of pairTags(nodes)) {
     switch (node.type) {
       case "text":
-        text(node.value);
+        literalText(node.value, sliceOf(node, source), text);
         break;
       case "inlineCode":
         text(node.value, [{ type: "code" }]);
@@ -279,15 +340,11 @@ function inlineToJson(
         break;
       }
       case "link": {
-        const link: JsonMark = {
-          attrs: {
-            href: node.url,
-            order: orderInside(marks),
-            reference: node.data?.reference ?? null,
-            title: node.title ?? null,
-          },
-          type: "link",
-        };
+        if (node.children.length === 0) {
+          out.push(atom(node));
+          break;
+        }
+        const link = linkMark(node, marks, out.at(-1));
         out.push(
           ...inlineToJson(
             node.children,
