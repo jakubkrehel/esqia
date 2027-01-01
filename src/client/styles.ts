@@ -63,6 +63,16 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
   background: var(--surface); box-shadow: var(--shadow); color: var(--danger); pointer-events: none !important;
   font-weight: 450; line-height: 20px; transition: opacity 200ms ease-out, scale 200ms ease-out;
 }
+.notice:has(.draft) { width: 298px; max-height: calc(100dvh - 100px); overflow: auto; pointer-events: auto !important; }
+.draft { padding: 6px 0 2px; color: var(--text); }
+.draft label { font-weight: 550; }
+.draft span { color: var(--muted); font-weight: 400; overflow-wrap: anywhere; margin-inline-start: 4px; }
+.draft textarea {
+  display: block; width: 100%; margin: 8px 0; padding: 8px; resize: none; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--hover); color: var(--text); font: 13px/1.45 ui-monospace, monospace;
+}
+.draft > div { display: flex; gap: 12px; justify-content: flex-end; }
+.draft .action:last-child { background: var(--text); color: var(--surface); padding: 0 12px; }
 @starting-style { .notice { opacity: 0; scale: 0.96; } }
 .trigger {
   width: 36px; height: 36px; padding: 0; border: 0; border-radius: 9999px; outline: none;

@@ -31,7 +31,7 @@ export interface RunOptions extends Opening {
   config: ClientConfig;
   edits: FileEdits;
   onClose: () => void;
-  onError: (message: string) => void;
+  onError: (message: string, draft: string | null) => void;
   onFocus: (run: Run) => void;
   onLeave: (direction: -1 | 1, x: number) => boolean;
   sync: PageSync;
@@ -97,8 +97,8 @@ export class Run extends Store<boolean> {
       at,
       body: () => serializeRun(this.editor.state.doc, originals, style),
       file,
-      onFailed: (message) => {
-        options.onError(message);
+      onFailed: (message, draft) => {
+        options.onError(message, draft);
         this.refused = true;
         this.setEditable(false);
       },

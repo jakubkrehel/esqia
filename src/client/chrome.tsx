@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { ClientConfig } from "../shared/config";
 import { BlockControls } from "./block-controls";
 import { Bubble } from "./bubble";
@@ -7,7 +7,7 @@ import { CORNERS } from "./corner-drag";
 import type { EditingHost } from "./page";
 import { usePageClicks } from "./page-clicks";
 import type { Run } from "./run";
-import { INITIAL_SESSION, Session } from "./session";
+import { type Draft, INITIAL_SESSION, Session } from "./session";
 import { Slash } from "./slash";
 import { OUTLINE_COLORS, Toolbar } from "./toolbar";
 import { pageHasBlocks, watchBlocks } from "./watch-blocks";
@@ -74,12 +74,20 @@ export function Chrome({
   const corner = inline ? "bottom-left" : stored;
   const [session] = useState(() => new Session(editingHost));
   const [page, setPage] = useState<HTMLDivElement | null>(null);
-  const { canRevert, config, notice, redoable, run, undoable, writing } =
-    useSyncExternalStore(
-      session.subscribe,
-      session.getSnapshot,
-      () => INITIAL_SESSION
-    );
+  const {
+    canRevert,
+    config,
+    drafts,
+    notice,
+    redoable,
+    run,
+    undoable,
+    writing,
+  } = useSyncExternalStore(
+    session.subscribe,
+    session.getSnapshot,
+    () => INITIAL_SESSION
+  );
   const hasBlocks = useSyncExternalStore(
     watchBlocks,
     pageHasBlocks,
@@ -129,7 +137,8 @@ export function Chrome({
   });
   usePageClicks(host, session, mode === "edit");
 
-  if (!(hasBlocks && config)) {
+  const [draft] = drafts;
+  if (!config || !(hasBlocks || draft)) {
     return null;
   }
 
@@ -177,16 +186,56 @@ export function Chrome({
       </div>
       <div className="layer">
         {!inline && toolbar}
-        <div role="status">
-          {notice && (
-            <div className="notice" data-corner={corner}>
-              {notice}
-            </div>
-          )}
-        </div>
+        {(notice || draft) && (
+          <div className="notice" data-corner={corner}>
+            <div role="status">{notice}</div>
+            {draft && (
+              <DraftRecovery
+                draft={draft}
+                onDismiss={() => session.dismissDraft(draft)}
+              />
+            )}
+          </div>
+        )}
       </div>
       {inline && toolbar}
     </>
+  );
+}
+
+function DraftRecovery({
+  draft,
+  onDismiss,
+}: {
+  draft: Draft;
+  onDismiss: () => void;
+}) {
+  const field = useRef<HTMLTextAreaElement>(null);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(draft.text);
+      onDismiss();
+    } catch {
+      field.current?.focus();
+      field.current?.select();
+    }
+  };
+
+  return (
+    <div className="draft">
+      <label>
+        Unsaved draft <span>{draft.file}</span>
+        <textarea readOnly ref={field} rows={3} value={draft.text} />
+      </label>
+      <div>
+        <button className="action" onClick={onDismiss} type="button">
+          Discard
+        </button>
+        <button className="action" onClick={copy} type="button">
+          Copy draft
+        </button>
+      </div>
+    </div>
   );
 }
 
