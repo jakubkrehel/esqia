@@ -1,7 +1,8 @@
 import type { JSONContent } from "@tiptap/core";
 import type { Node as PMNode, Schema } from "@tiptap/pm/model";
-import type { PhrasingContent, Root, RootContent } from "mdast";
+import type { Heading, Link, PhrasingContent, Root, RootContent } from "mdast";
 import type { MdxJsxTextElement } from "mdast-util-mdx-jsx";
+import { decodeString } from "micromark-util-decode-string";
 import type { Smartypants } from "../shared/config";
 import {
   blockType,
@@ -94,16 +95,17 @@ function blockToJson(node: RootContent, source: string): JSONContent {
         ),
         type: "paragraph",
       };
-    case "heading":
+    case "heading": {
+      const heading = node as Heading;
       return {
-        attrs: { level: (node as { depth: number }).depth },
-        content: inlineToJson(
-          (node as { children: PhrasingContent[] }).children,
-          source,
-          []
-        ),
+        attrs: {
+          keepEmpty: heading.children.length === 0,
+          level: heading.depth,
+        },
+        content: inlineToJson(heading.children, source, []),
         type: "heading",
       };
+    }
     case "code": {
       const code = node as {
         lang?: string | null;
@@ -111,7 +113,11 @@ function blockToJson(node: RootContent, source: string): JSONContent {
         value: string;
       };
       return {
-        attrs: { language: code.lang ?? null, meta: code.meta ?? null },
+        attrs: {
+          keepEmpty: code.value === "",
+          language: code.lang ?? null,
+          meta: code.meta ?? null,
+        },
         content: code.value
           ? [{ text: withoutReturns(code.value), type: "text" }]
           : undefined,
@@ -227,6 +233,61 @@ function tagMark(
   };
 }
 
+function linkMark(node: Link, marks: JsonMark[]): JsonMark {
+  return {
+    attrs: {
+      href: node.url,
+      key: node.position?.start.offset ?? 0,
+      order: orderInside(marks),
+      reference: node.data?.reference ?? null,
+      title: node.title ?? null,
+    },
+    type: "link",
+  };
+}
+
+const SPELLING =
+  /\\[!-/:-@[-`{-~]|&(?:#(?:\d+|x[\da-f]+)|[a-z][\da-z]+);|[~[&]/gi;
+const SIGN = /^[~[&]$/;
+
+function literalText(
+  value: string,
+  raw: string,
+  text: (part: string, extra?: JsonMark[]) => void
+) {
+  if (raw === value) {
+    text(value);
+    return;
+  }
+  let start = 0;
+  let cursor = 0;
+  let shift = 0;
+  for (const { index, 0: spelling } of raw.matchAll(SPELLING)) {
+    const decoded = decodeString(spelling);
+    const at = SIGN.test(decoded)
+      ? value.indexOf(decoded, cursor)
+      : index + shift;
+    shift += decoded.length - spelling.length;
+    if (at < cursor || !value.startsWith(decoded, at)) {
+      continue;
+    }
+    cursor = at + decoded.length;
+    shift = cursor - index - spelling.length;
+    if (
+      spelling === decoded ||
+      !(spelling.startsWith("&") || SIGN.test(decoded))
+    ) {
+      continue;
+    }
+    text(value.slice(start, at));
+    text(decoded, [
+      { attrs: { raw: spelling, value: decoded }, type: "literal" },
+    ]);
+    start = cursor;
+  }
+  text(value.slice(start));
+}
+
 function inlineToJson(
   nodes: PhrasingContent[],
   source: string,
@@ -256,7 +317,7 @@ function inlineToJson(
   for (const node of pairTags(nodes)) {
     switch (node.type) {
       case "text":
-        text(node.value);
+        literalText(node.value, sliceOf(node, source), text);
         break;
       case "inlineCode":
         text(node.value, [{ type: "code" }]);
@@ -279,15 +340,19 @@ function inlineToJson(
         break;
       }
       case "link": {
-        const link: JsonMark = {
-          attrs: {
-            href: node.url,
-            order: orderInside(marks),
-            reference: node.data?.reference ?? null,
-            title: node.title ?? null,
-          },
-          type: "link",
-        };
+        if (node.children.length === 0) {
+          out.push({
+            attrs: {
+              href: node.url,
+              raw: sliceOf(node, source),
+              title: node.title ?? null,
+            },
+            marks,
+            type: "emptyLink",
+          });
+          break;
+        }
+        const link = linkMark(node, marks);
         out.push(
           ...inlineToJson(
             node.children,

@@ -29,10 +29,13 @@ import { type Format, LINE_BREAK } from "../shared/markdown";
 import { moveCurrentBlock, type SlashState, spacerInPlace } from "./commands";
 import { createListExtensions } from "./lists";
 import { jsxBlockPreview, type Rendered, type Templates } from "./templates";
+import { keepWrappers } from "./typing";
 
 const blockId = {
   id: { default: null, keepOnSplit: false, rendered: false },
 };
+
+const keepEmpty = { default: false, keepOnSplit: false, rendered: false };
 
 export interface SlashHandlers {
   onChange: (slash: SlashState | null) => void;
@@ -66,6 +69,7 @@ export function createExtensions({
     Heading.extend({
       addAttributes: () => ({
         ...blockId,
+        keepEmpty,
         level: { default: 2, rendered: false },
       }),
       renderHTML: ({ node }) =>
@@ -74,6 +78,7 @@ export function createExtensions({
     CodeBlock.extend({
       addAttributes: () => ({
         ...blockId,
+        keepEmpty,
         language: { default: null, rendered: false },
         meta: { default: null, rendered: false },
       }),
@@ -145,10 +150,32 @@ export function createExtensions({
       excludes: "",
       renderHTML: () => spec(templates.mark("code")),
     }),
+    Node.create({
+      addAttributes: () => ({
+        href: { default: "" },
+        raw: { default: "", rendered: false },
+        title: { default: null },
+      }),
+      atom: true,
+      group: "inline",
+      inline: true,
+      name: "emptyLink",
+      renderHTML: ({ HTMLAttributes }) => ["a", HTMLAttributes],
+    }),
+    Mark.create({
+      addAttributes: () => ({
+        raw: { default: "", rendered: false },
+        value: { default: "", rendered: false },
+      }),
+      inclusive: false,
+      name: "literal",
+      renderHTML: () => ["span", 0],
+    }),
     Link.extend({
       addAttributes() {
         return {
           ...this.parent?.(),
+          key: { default: null, rendered: false },
           order: { default: 0, rendered: false },
           reference: { default: null, rendered: false },
         };
@@ -214,6 +241,7 @@ export function createExtensions({
       name: "esqiaSlash",
       priority: 1000,
     }),
+    keepWrappers,
     Extension.create({
       addKeyboardShortcuts() {
         return {

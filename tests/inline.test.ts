@@ -100,7 +100,7 @@ describe.each(["post.md", "post.mdx"])("references in %s", (file) => {
   it.each([
     ["[a\\]b]", "[a\\]b]", "[a\\]b]"],
     ["[the\n`docs`][]", "[the `docs`]", "[the\n`docs`][]"],
-    ["[the&nbsp;docs][]", "[the&nbsp;docs]", "[the\u00A0docs][the&nbsp;docs]"],
+    ["[the&nbsp;docs][]", "[the&nbsp;docs]", "[the&nbsp;docs][]"],
   ])("keeps %j on its definition", (reference, label, saved) => {
     const definition = `\n\n${label}: /docs`;
     const { save } = openFirstBlock(`See ${reference} now${definition}`, file);
@@ -444,3 +444,61 @@ test.each(["post.md", "post.mdx"])(
     );
   }
 );
+
+describe.each(["post.md", "post.mdx"])("unrelated syntax in %s", (file) => {
+  it.each([
+    "x [a](u)[b](u)",
+    "x [](a)",
+    "x \\~a\\~",
+    "x \\~\\~old\\~\\~",
+    "x &#126; \\~\\~old\\~\\~",
+    "x &#x7e; \\~a\\~ &tilde;",
+    "x &copy; https://a.com/?a=1&amp;b=2",
+    "x © &copy; &#128640; &amp;copy;",
+    "x https://a.com/?a=1&amp;b=2",
+    "x\n\n#",
+    "x\n\n[](/empty)",
+  ])("keeps the rest of %j", (source) => {
+    const { save } = openSource(source, file);
+
+    expect(save(replace("x", "y"))).toBe(source.replace("x", "y"));
+  });
+
+  it("keeps the escapes on both sides of inserted text", () => {
+    const { save } = openSource("x \\~\\~old\\~\\~", file);
+
+    expect(save((tr) => tr.insertText("a", 4))).toBe("x \\~a\\~old\\~\\~");
+  });
+
+  it("keeps a literal footnote literal", () => {
+    const source = "x \\[^a]\n\n[^a]: a";
+    const { save } = openFirstBlock(source, file);
+
+    expect(save(replace("x", "y"))).toBe(source.replace("x", "y"));
+  });
+
+  it.each(["&#160;", "\\&copy;", "&#91;", "&lbrack;"])(
+    "keeps a literal note after %s",
+    (entity) => {
+      const source = `x ${entity} \\[^a]\n\n[^a]: a`;
+      const { save } = openFirstBlock(source, file);
+
+      expect(save(replace("x", "y"))).toBe(source.replace("x", "y"));
+    }
+  );
+
+  it.each(["#", "```\n```", "[](/empty)"])(
+    "can close %j unchanged",
+    (source) => {
+      const { save } = openSource(source, file);
+
+      expect(save((tr) => tr)).toBe(source);
+    }
+  );
+
+  it("still lets a writer clear an existing paragraph", () => {
+    const { save } = openSource("x", file);
+
+    expect(save(replace("x", ""))).toBe("");
+  });
+});

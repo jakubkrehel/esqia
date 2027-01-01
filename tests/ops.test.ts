@@ -6,6 +6,7 @@ import {
   mapSpan,
   moveOps,
   removeOps,
+  spaceBelow,
 } from "../src/shared/ops";
 
 const source = "# Title\n\nFirst.\n\n<br />\n\nSecond.\n\n<Demo />\n";
@@ -231,5 +232,25 @@ describe("mapping ranges through ops", () => {
         empty
       )
     ).toEqual({ end: empty.start + 6, start: empty.start });
+  });
+});
+
+describe("whitespace next to an edit", () => {
+  it.each(["\u3000", "\u00A0"])(
+    "separates a new paragraph from one starting with %j",
+    (space) => {
+      expect(spaceBelow(`# x\n${space}b`, 3)).toBe("\n");
+    }
+  );
+
+  it.each(["\n", "\r\n"])("keeps the previous line's spaces (%j)", (eol) => {
+    const gap = eol.repeat(2);
+    const text = `a  ${gap}x${gap}b`;
+    const start = text.indexOf("x");
+
+    expect(applyOps(text, removeOps(text, { end: start + 1, start }))).toEqual({
+      ok: true,
+      source: `a  ${gap}b`,
+    });
   });
 });

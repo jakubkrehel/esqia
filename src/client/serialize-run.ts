@@ -21,7 +21,17 @@ export interface Original {
 export function fingerprint(node: PMNode): string {
   const json = node.toJSON() as JSONContent;
   const { id: _id, ...attrs } = json.attrs ?? {};
-  return JSON.stringify({ ...json, attrs });
+  const links = new Map<number, number>();
+  return JSON.stringify({ ...json, attrs }, (_key, value) => {
+    if (value?.type !== "link" || !value.attrs) {
+      return value;
+    }
+    const key = value.attrs.key;
+    if (!links.has(key)) {
+      links.set(key, links.size);
+    }
+    return { ...value, attrs: { ...value.attrs, key: links.get(key) } };
+  });
 }
 
 export function serializeBlock(node: PMNode, style: MarkdownStyle): string {
@@ -130,6 +140,28 @@ function reach({ depth, mark }: Layer, nodes: PMNode[]): number {
   return end < 0 ? nodes.length : end;
 }
 
+function appendText(
+  parent: PhrasingContent[],
+  node: PMNode,
+  style: MarkdownStyle
+) {
+  const text = node.text ?? "";
+  if (node.marks.some((mark) => mark.type.name === "code")) {
+    parent.push({ type: "inlineCode", value: text });
+    return;
+  }
+  const literal = node.marks.find((mark) => mark.type.name === "literal");
+  const parts = literal ? text.split(literal.attrs.value) : [text];
+  for (const [index, part] of parts.entries()) {
+    if (index && literal) {
+      parent.push({ type: "raw", value: literal.attrs.raw });
+    }
+    if (part) {
+      parent.push({ type: "text", value: straighten(part, style.smartypants) });
+    }
+  }
+}
+
 function inlineToMdast(block: PMNode, style: MarkdownStyle): PhrasingContent[] {
   const root: PhrasingContent[] = [];
   const stack: (Layer & { children: PhrasingContent[] })[] = [];
@@ -142,7 +174,9 @@ function inlineToMdast(block: PMNode, style: MarkdownStyle): PhrasingContent[] {
     const closed = ({ depth, mark }: Layer) =>
       depth > timesIn(marksOf(stack), mark);
     const layers = layersOf(
-      child.marks.filter((mark) => mark.type.name !== "code")
+      child.marks.filter(
+        (mark) => mark.type.name !== "code" && mark.type.name !== "literal"
+      )
     );
     const whole = layers
       .filter((layer) => closed(layer) && !canSplit(layer))
@@ -174,15 +208,7 @@ function inlineToMdast(block: PMNode, style: MarkdownStyle): PhrasingContent[] {
 
     const parent = stack.at(-1)?.children ?? root;
     if (child.isText) {
-      const isCode = child.marks.some((mark) => mark.type.name === "code");
-      parent.push(
-        isCode
-          ? { type: "inlineCode", value: child.text ?? "" }
-          : {
-              type: "text",
-              value: straighten(child.text ?? "", style.smartypants),
-            }
-      );
+      appendText(parent, child, style);
     } else {
       parent.push({ type: "raw", value: child.attrs.raw ?? "" });
     }
@@ -272,7 +298,7 @@ export function writtenBlocks(doc: PMNode): { node: PMNode; offset: number }[] {
 
   return children.filter(({ node }, index) => {
     if (!(node.isAtom || hasInline(node))) {
-      return false;
+      return node.attrs.keepEmpty === true;
     }
     if (node.type.name !== "spacer" || node.attrs.id || !node.attrs.auto) {
       return true;
