@@ -147,6 +147,29 @@ describe("run edits", () => {
     );
   });
 
+  it("follows an inserted block after its first autosave", async () => {
+    vi.useFakeTimers();
+    const { backend, close, failures, file, type } = setup({
+      at: "after",
+      range: { end: 15, start: 15 },
+    });
+    type("Inserted.");
+    await vi.advanceTimersByTimeAsync(800);
+    const { hash } = await backend.source("a.mdx");
+    await backend.edit("a.mdx", hash, {
+      kind: "replace",
+      op: { end: 7, expected: "# Title", start: 0, text: "# New title" },
+    });
+
+    type("Finished.");
+    await close();
+
+    expect(failures).toEqual([]);
+    await expect(file()).resolves.toBe(
+      "# New title\n\nFirst.\n\nFinished.\n\nSecond.\n"
+    );
+  });
+
   it("follows its text when the file changed somewhere else", async () => {
     vi.useFakeTimers();
     const { backend, close, closed, failures, file, type } = setup();
@@ -323,4 +346,34 @@ test("refreshes history when a running sidecar omits mutation changes", async ()
   await vi.waitFor(() => expect(session.getSnapshot().undoable).toBe(true));
 
   expect(session.getSnapshot().notice).toBeNull();
+});
+
+describe("saving a stale run", () => {
+  it.each([
+    ["x\n\n```\nx\n```", "z\n\n```\nx\n```"],
+    ["x\n\n> a\n\nx", "z\n\n> a\n\nx"],
+    ["x", "> x"],
+    ["x", "prefix x"],
+  ])("leaves a different copy in %j alone", async (initial, changed) => {
+    const store = memoryStore(() => ({ hash: "initial", source: initial }));
+    const backend = memoryBackend(store, clientConfig({}));
+    const { page, sync } = setup();
+    const failures: string[] = [];
+    const run = new FileEdits(backend, sync).openRun({
+      at: "run",
+      body: () => "y",
+      file: "a.mdx",
+      onFailed: (error) => failures.push(error),
+      onSaving: () => undefined,
+      page,
+      range: { end: 1, start: 0 },
+      source: initial,
+      version: "initial",
+    });
+    await store.write("a.mdx", changed);
+    await run.close().closed;
+
+    expect(store.text("a.mdx")).toBe(changed);
+    expect(failures).toHaveLength(1);
+  });
 });

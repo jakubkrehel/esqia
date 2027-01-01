@@ -1,3 +1,4 @@
+import { parseFile } from "../shared/markdown";
 import {
   type BlockRange,
   type Intent,
@@ -26,6 +27,8 @@ export class RunSave implements RunEdits {
   private start: number;
   private current: string;
   private hash: string;
+  private before: string;
+  private after: string;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private saving: Promise<void> | null = null;
   private failed = false;
@@ -41,6 +44,8 @@ export class RunSave implements RunEdits {
     this.replacing = at === "run";
     this.prefix = this.replacing ? "" : lineEnding(source).repeat(2);
     this.suffix = this.replacing ? "" : spaceBelow(source, range.end);
+    this.before = source.slice(0, range.start);
+    this.after = source.slice(range.end);
     this.start = range.start;
     this.current = source.slice(range.start, range.end);
     this.hash = version;
@@ -128,10 +133,25 @@ export class RunSave implements RunEdits {
     if (hash === this.hash) {
       return true;
     }
-    const at = this.current ? source.indexOf(this.current) : -1;
-    if (at < 0 || source.includes(this.current, at + 1)) {
+    const at = uniqueMatch(source, this.current);
+    const previous = this.before + this.current + this.after;
+    const end = at + this.current.length;
+    if (
+      at < 0 ||
+      uniqueMatch(previous, this.current) !== this.start ||
+      (this.before !== source.slice(0, at) &&
+        this.after !== source.slice(end)) ||
+      !coversBlocks(
+        source,
+        this.opening.file,
+        at + this.prefix.length,
+        end - this.suffix.length
+      )
+    ) {
       return false;
     }
+    this.before = source.slice(0, at);
+    this.after = source.slice(end);
     this.hash = hash;
     this.start = at;
     this.page.track(hash, this.range);
@@ -165,6 +185,28 @@ export class RunSave implements RunEdits {
     this.current = intent.kind === "replace" ? intent.op.text : "";
     this.wrote = true;
     this.sync.applied({ file, ...written, run: { page: this.page, range } });
+  }
+}
+
+function uniqueMatch(source: string, text: string): number {
+  const at = text ? source.indexOf(text) : -1;
+  return at >= 0 && !source.includes(text, at + 1) ? at : -1;
+}
+
+function coversBlocks(
+  source: string,
+  file: string,
+  start: number,
+  end: number
+) {
+  try {
+    const { children } = parseFile(source, file);
+    return (
+      children.some((node) => node.position?.start.offset === start) &&
+      children.some((node) => node.position?.end.offset === end)
+    );
+  } catch {
+    return false;
   }
 }
 
