@@ -242,6 +242,9 @@ importers:
       mdast-util-to-markdown:
         specifier: ^2.2.6
         version: 2.2.6
+      micromark-util-decode-string:
+        specifier: ^2.0.1
+        version: 2.0.1
       remark-gfm:
         specifier: ^4.0.1
         version: 4.0.1

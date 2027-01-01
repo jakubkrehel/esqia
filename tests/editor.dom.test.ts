@@ -5,8 +5,14 @@ import { placeCaret, textRangeIn } from "../src/client/caret";
 import { renderClosedRun } from "../src/client/demo-render";
 import { createExtensions } from "../src/client/editor";
 import { parseRun } from "../src/client/parse-run";
+import { serializeRun } from "../src/client/serialize-run";
 import { sampleTemplates } from "../src/client/templates";
-import { definitionSource, formatOf, parseFile } from "../src/shared/markdown";
+import {
+  definitionSource,
+  detectStyle,
+  formatOf,
+  parseFile,
+} from "../src/shared/markdown";
 import { Path } from "../src/shared/ops";
 
 const opened: Editor[] = [];
@@ -41,6 +47,14 @@ function open(source: string, file = "post.md"): Editor {
   });
   opened.push(editor);
   return editor;
+}
+
+function write(editor: Editor, source: string, file: string) {
+  return serializeRun(editor.state.doc, new Map(), {
+    ...detectStyle(source, parseFile(source, file)),
+    format: formatOf(file),
+    smartypants: false,
+  });
 }
 
 function select(word: string) {
@@ -141,6 +155,66 @@ describe("typing over a selection", () => {
     editor.view.dispatch(editor.state.tr.insertText("a"));
 
     expect(editor.state.doc.nodeAt(6)?.marks).toEqual([]);
+  });
+});
+
+describe.each(["post.md", "post.mdx"])("inline edits in %s", (file) => {
+  it.each([" ", "\n\n"])(
+    "edits only the second link after removing %j",
+    (gap) => {
+      const source = `[one](/guide)${gap}[two](/guide)`;
+      const editor = open(source, file);
+      if (gap === " ") {
+        editor.commands.setTextSelection({ from: 4, to: 5 });
+        editor.commands.deleteSelection();
+      } else {
+        editor.commands.setTextSelection(6);
+        editor.commands.joinBackward();
+      }
+      editor.commands.setTextSelection({ from: 4, to: 7 });
+      editor
+        .chain()
+        .extendMarkRange("link")
+        .setLink({ href: "/updated" })
+        .run();
+
+      expect(write(editor, source, file)).toBe("[one](/guide)[two](/updated)");
+    }
+  );
+
+  it("keeps the inner tag when typing inside a span", () => {
+    const source = "See <span>press <kbd>x</kbd> now</span>.";
+    const editor = open(source, file);
+    editor.commands.setTextSelection({ from: 11, to: 12 });
+    for (const letter of "Escape") {
+      editor.view.dispatch(editor.state.tr.insertText(letter));
+    }
+
+    expect(write(editor, source, file)).toBe(source.replace("x", "Escape"));
+  });
+
+  it("keeps an empty link invisible after closing the demo", () => {
+    const source = 'See [](/guide "Handbook") below.';
+    const editor = open(source, file);
+    const root = document.createElement("div");
+    document.body.replaceChildren(root);
+    const text = write(editor, source, file);
+    renderClosedRun({
+      editor,
+      file,
+      range: { end: source.length, start: 0 },
+      root,
+      text,
+      version: "initial",
+    });
+
+    const { el } = fileBlocks(file)[0];
+    const anchor = el.querySelector("a");
+
+    expect(text).toBe(source);
+    expect(el.textContent).toBe("See  below.");
+    expect(anchor?.getAttribute("href")).toBe("/guide");
+    expect(anchor?.getAttribute("title")).toBe("Handbook");
   });
 });
 

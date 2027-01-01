@@ -2,6 +2,7 @@ import type { JSONContent } from "@tiptap/core";
 import type { Node as PMNode, Schema } from "@tiptap/pm/model";
 import type { Heading, Link, PhrasingContent, Root, RootContent } from "mdast";
 import type { MdxJsxTextElement } from "mdast-util-mdx-jsx";
+import { decodeString } from "micromark-util-decode-string";
 import type { Smartypants } from "../shared/config";
 import {
   blockType,
@@ -232,16 +233,11 @@ function tagMark(
   };
 }
 
-function linkMark(
-  node: Link,
-  marks: JsonMark[],
-  previous: JSONContent | undefined
-): JsonMark {
-  const beside = previous?.marks?.find((mark) => mark.type === "link");
+function linkMark(node: Link, marks: JsonMark[]): JsonMark {
   return {
     attrs: {
       href: node.url,
-      key: (beside?.attrs?.key ?? -1) + 1,
+      key: node.position?.start.offset ?? 0,
       order: orderInside(marks),
       reference: node.data?.reference ?? null,
       title: node.title ?? null,
@@ -250,40 +246,44 @@ function linkMark(
   };
 }
 
-const LITERAL = /\\~|\\\[(?=\^)|&amp;/;
-const SPELLINGS = /\\\\|\\~|\\\[(?=\^)|\\&|&amp;|[~[&]/g;
-const SIGNS = /[~[&]/g;
+const SPELLING =
+  /\\[!-/:-@[-`{-~]|&(?:#(?:\d+|x[\da-f]+)|[a-z][\da-z]+);|[~[&]/gi;
+const SIGN = /^[~[&]$/;
 
 function literalText(
   value: string,
   raw: string,
   text: (part: string, extra?: JsonMark[]) => void
 ) {
-  if (raw === value || !LITERAL.test(raw)) {
+  if (raw === value) {
     text(value);
     return;
   }
-  const spellings = new Map<string, string[]>();
-  for (const [part] of raw.matchAll(SPELLINGS)) {
-    const sign = part === "&amp;" ? "&" : part.slice(-1);
-    const list = spellings.get(sign) ?? [];
-    list.push(part);
-    spellings.set(sign, list);
-  }
-  for (const [sign, list] of spellings) {
-    if (value.split(sign).length !== list.length + 1) {
-      spellings.delete(sign);
-    }
-  }
-
   let start = 0;
-  for (const { index, 0: sign } of value.matchAll(SIGNS)) {
-    const source = spellings.get(sign)?.shift();
-    if (source && source.length > 1 && source !== "\\&") {
-      text(value.slice(start, index));
-      text(sign, [{ attrs: { raw: source }, type: "literal" }]);
-      start = index + 1;
+  let cursor = 0;
+  let shift = 0;
+  for (const { index, 0: spelling } of raw.matchAll(SPELLING)) {
+    const decoded = decodeString(spelling);
+    const at = SIGN.test(decoded)
+      ? value.indexOf(decoded, cursor)
+      : index + shift;
+    shift += decoded.length - spelling.length;
+    if (at < cursor || !value.startsWith(decoded, at)) {
+      continue;
     }
+    cursor = at + decoded.length;
+    shift = cursor - index - spelling.length;
+    if (
+      spelling === decoded ||
+      !(spelling.startsWith("&") || SIGN.test(decoded))
+    ) {
+      continue;
+    }
+    text(value.slice(start, at));
+    text(decoded, [
+      { attrs: { raw: spelling, value: decoded }, type: "literal" },
+    ]);
+    start = cursor;
   }
   text(value.slice(start));
 }
@@ -341,10 +341,18 @@ function inlineToJson(
       }
       case "link": {
         if (node.children.length === 0) {
-          out.push(atom(node));
+          out.push({
+            attrs: {
+              href: node.url,
+              raw: sliceOf(node, source),
+              title: node.title ?? null,
+            },
+            marks,
+            type: "emptyLink",
+          });
           break;
         }
-        const link = linkMark(node, marks, out.at(-1));
+        const link = linkMark(node, marks);
         out.push(
           ...inlineToJson(
             node.children,
