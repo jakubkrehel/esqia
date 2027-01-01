@@ -40,9 +40,15 @@ const BLOCK_GONE = "The block left the page. Reopen it to keep going.";
 
 const NOTICE_FOR = 6000;
 
+export interface Draft {
+  file: string;
+  text: string;
+}
+
 export interface SessionSnapshot {
   canRevert: boolean;
   config: ClientConfig | null;
+  drafts: Draft[];
   notice: string | null;
   redoable: boolean;
   run: Run | null;
@@ -54,6 +60,7 @@ export const INITIAL_SESSION: SessionSnapshot = {
   canRevert: false,
   undoable: false,
   config: null,
+  drafts: [],
   notice: null,
   redoable: false,
   run: null,
@@ -168,6 +175,12 @@ export class Session extends Store<SessionSnapshot> {
     );
   };
 
+  dismissDraft(draft: Draft) {
+    this.update({
+      drafts: this.snapshot.drafts.filter((item) => item !== draft),
+    });
+  }
+
   setEditable(editable: boolean) {
     this.editable = editable;
     if (!editable) {
@@ -248,7 +261,13 @@ export class Session extends Store<SessionSnapshot> {
             this.update({ run: null });
           }
         },
-        onError: this.fail,
+        onError: (message, text) => {
+          if (text) {
+            const draft = { file: located.opening.file, text };
+            this.update({ drafts: [...this.snapshot.drafts, draft] });
+          }
+          this.fail(message);
+        },
         onFocus: (focused) => {
           if (this.editable) {
             this.update({ run: focused });

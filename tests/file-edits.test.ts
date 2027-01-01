@@ -18,15 +18,15 @@ const setup = ({
   at = "run",
   hash = "initial",
   range = { end: 15, start: 9 },
+  source: content = source,
 }: {
   at?: "run" | "after";
   hash?: string;
   range?: BlockRange;
+  source?: string;
 } = {}) => {
-  const backend = memoryBackend(
-    memoryStore(() => ({ hash: "initial", source })),
-    clientConfig({})
-  );
+  const store = memoryStore(() => ({ hash: "initial", source: content }));
+  const backend = memoryBackend(store, clientConfig({}));
   const applied: AppliedEdit[] = [];
   const closed: PageClosing[] = [];
   const page: RunPage = {
@@ -45,7 +45,7 @@ const setup = ({
     reverted: () => undefined,
   };
   const failures: string[] = [];
-  let body = source.slice(range.start, range.end);
+  let body = content.slice(range.start, range.end);
   const edits = new FileEdits(backend, sync);
   const run = edits.openRun({
     at,
@@ -55,7 +55,7 @@ const setup = ({
     onSaving: () => undefined,
     page,
     range,
-    source,
+    source: content,
     version: hash,
   });
   return {
@@ -65,6 +65,7 @@ const setup = ({
     close: () => run.close().closed,
     closed,
     edits,
+    external: (text: string) => store.write("a.mdx", text),
     failures,
     file: async () => (await backend.source("a.mdx")).source,
     page,
@@ -354,26 +355,67 @@ describe("saving a stale run", () => {
     ["x\n\n> a\n\nx", "z\n\n> a\n\nx"],
     ["x", "> x"],
     ["x", "prefix x"],
+    ["> A\n\nx\n\n> B", "> C\n\nx\n\n> D"],
+    ["> A\n\nx\n", "> A\n\nz\n\n> B\n\nx\n"],
+    ["> A\n\nx\n\n> End", "> A\n\nz\n\n> B\n\nx\n\n> End"],
+    ["x\n\n> A", "x\n\n> B\n\nz\n\n> A"],
+    ["x", "x\n\n> B\n\nx"],
   ])("leaves a different copy in %j alone", async (initial, changed) => {
-    const store = memoryStore(() => ({ hash: "initial", source: initial }));
-    const backend = memoryBackend(store, clientConfig({}));
-    const { page, sync } = setup();
-    const failures: string[] = [];
-    const run = new FileEdits(backend, sync).openRun({
-      at: "run",
-      body: () => "y",
-      file: "a.mdx",
-      onFailed: (error) => failures.push(error),
-      onSaving: () => undefined,
-      page,
-      range: { end: 1, start: 0 },
+    const start = initial.indexOf("x");
+    const { close, external, failures, file, type } = setup({
+      range: { end: start + 1, start },
       source: initial,
-      version: "initial",
     });
-    await store.write("a.mdx", changed);
-    await run.close().closed;
+    type("y");
+    await external(changed);
+    await close();
 
-    expect(store.text("a.mdx")).toBe(changed);
+    await expect(file()).resolves.toBe(changed);
     expect(failures).toHaveLength(1);
+  });
+
+  it("uses recorded edits when an identical block moves down", async () => {
+    const { close, edits, failures, file, type } = setup({
+      range: { end: 1, start: 0 },
+      source: "x\n\n> A\n\nx",
+    });
+    await edits.apply("a.mdx", "initial", {
+      kind: "replace",
+      op: { start: 0, end: 0, expected: "", text: "> Intro\n\n" },
+    });
+    type("y");
+    await close();
+
+    expect(failures).toEqual([]);
+    await expect(file()).resolves.toBe("> Intro\n\ny\n\n> A\n\nx");
+  });
+
+  it("refuses a recorded replacement even if another block matches", async () => {
+    const { close, edits, failures, file, type } = setup({
+      range: { end: 1, start: 0 },
+      source: "x\n\n> A\n\nx",
+    });
+    await edits.apply("a.mdx", "initial", {
+      kind: "replace",
+      op: { start: 0, end: 1, expected: "x", text: "z" },
+    });
+    type("y");
+    await close();
+
+    expect(failures).toHaveLength(1);
+    await expect(file()).resolves.toBe("z\n\n> A\n\nx");
+  });
+
+  it("ignores an identical word in a changed quote", async () => {
+    const { close, external, failures, file, type } = setup({
+      range: { end: 1, start: 0 },
+      source: "x\n\n> First x",
+    });
+    await external("x\n\n> Released");
+    type("y");
+    await close();
+
+    expect(failures).toEqual([]);
+    await expect(file()).resolves.toBe("y\n\n> Released");
   });
 });

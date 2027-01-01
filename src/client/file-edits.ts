@@ -9,12 +9,13 @@ import {
 import type { Backend } from "./api";
 import type { PageSync, RunPage } from "./page";
 import { RunSave } from "./run-save";
+import { type RunVersion, rebaseRun, type Separators } from "./run-version";
 
 export interface RunOpening {
   at: "run" | "after";
   body: () => string;
   file: string;
-  onFailed: (message: string) => void;
+  onFailed: (message: string, draft: string | null) => void;
   onSaving: (saving: boolean) => void;
   page: RunPage;
   range: BlockRange;
@@ -33,7 +34,10 @@ export interface RunEdits {
   schedule: () => void;
 }
 
-export type Read = (file: string) => Promise<{ hash: string; source: string }>;
+export type Refresh = (
+  current: RunVersion,
+  separators: Separators
+) => Promise<RunVersion | null>;
 
 export type Write = (
   file: string,
@@ -95,7 +99,15 @@ export class FileEdits {
   }
 
   openRun(opening: RunOpening): RunEdits {
-    return new RunSave(opening, this.sync, this.write, this.backend.source);
+    return new RunSave(
+      opening,
+      this.sync,
+      this.write,
+      async (current, separators) => {
+        const next = await this.read(opening.file, current.hash);
+        return rebaseRun(opening.file, current, next, separators);
+      }
+    );
   }
 
   private readonly write: Write = async (file, hash, intent, group) => {

@@ -342,3 +342,48 @@ describe("the samples at the end of a post", () => {
     expect(pageHasBlocks()).toBe(true);
   });
 });
+
+describe("recovering unsaved Markdown", () => {
+  it.each(["close", "autosave"])(
+    "keeps a draft after a conflict on %s",
+    async (when) => {
+      vi.useFakeTimers();
+      try {
+        const { backend, first, read, session } = setup(
+          undefined,
+          "Draft.\n\n```\nDraft.\n```\n"
+        );
+        session.load();
+        session.setEditable(true);
+        await vi.advanceTimersByTimeAsync(0);
+        const run = await session.open({ at: "run", block: first });
+        if (!run) {
+          throw new Error("Missing editor");
+        }
+        run.editor.commands.setTextSelection({ from: 1, to: 6 });
+        run.editor.commands.insertContent("Revised");
+        await backend.edit(file, "initial", {
+          kind: "replace",
+          op: { start: 0, end: 6, expected: "Draft.", text: "Reviewed." },
+        });
+        if (when === "autosave") {
+          await vi.advanceTimersByTimeAsync(800);
+        }
+        await session.close();
+        session.setEditable(false);
+        await vi.advanceTimersByTimeAsync(6500);
+
+        await expect(read()).resolves.toBe("Reviewed.\n\n```\nDraft.\n```\n");
+        expect(session.getSnapshot().drafts).toEqual([
+          { file, text: "Revised." },
+        ]);
+
+        session.dismissDraft(session.getSnapshot().drafts[0]);
+
+        expect(session.getSnapshot().drafts).toEqual([]);
+      } finally {
+        vi.useRealTimers();
+      }
+    }
+  );
+});
